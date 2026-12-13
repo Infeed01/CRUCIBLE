@@ -36,6 +36,20 @@ int main (int argc, char** argv)
         else if (c == "PLUCK") { rule = seed::kPluck; int a[8] = { 69, 72, 76, 74, 72, 69, 67, 69 }; for (int i = 0; i < 8; ++i) note (i * 0.75, 0.5, a[i]); }
         else if (c == "STAB") { for (double b : { 0.5, 1.5, 2.5, 3.25, 4.5, 5.5 }) for (int n : { 57, 60, 64 }) note (b, 0.2, n); }
         else { rule = seed::kFx; note (0, 6, 57); }
+        if (argc > 3 && std::string (argv[3]) == "demo")
+        {   // sequenze in fa diesis minore, 4 battute a 150 BPM
+            ev.clear(); beats = 16;
+            const int ch[4][3] = { { 66, 69, 73 }, { 62, 66, 69 }, { 64, 68, 71 }, { 61, 64, 68 } };   // F#m D E C#m
+            if (c == "SCREECH") { const double q[10][3] = { {0,1.9,66},{2,.9,69},{3,.9,68},{4,1.9,73},{6,.9,74},{7,.9,73},{8,1.9,66},{10,.9,69},{11,.9,71},{12,3.4,73} }; for (auto& x : q) note (x[0], x[1], (int) x[2]); }
+            else if (c == "LEAD") { const int r[4][8] = { {66,66,69,66,73,66,71,69},{66,66,69,66,74,73,71,69},{66,66,69,66,73,66,71,69},{64,64,68,64,71,69,68,64} }; for (int b = 0; b < 4; ++b) for (int i = 0; i < 8; ++i) if (! (b == 3 && i == 7)) note (b * 4 + i * 0.5, 0.4, r[b][i]); }
+            else if (c == "BASS") { const int r[4] = { 30, 30, 26, 28 }; for (int b = 0; b < 16; ++b) for (int k = 1; k < 4; ++k) if (b < 15 || k < 3) note (b + k * 0.25, 0.21, r[b / 4]); }
+            else if (c == "PAD") { for (int b = 0; b < 4; ++b) for (int n : ch[b]) note (b * 4, b == 3 ? 3.0 : 3.9, n); }
+            else if (c == "PLUCK") { for (int b = 0; b < 4; ++b) for (int i = 0; i < 16; ++i) { const int o[8] = { 0, 1, 2, 3, 2, 1, 2, 1 }; const int k = o[i % 8]; if (b == 3 && i > 12) continue; note (b * 4 + i * 0.25, 0.2, k == 3 ? ch[b][0] + 12 : ch[b][k]); } }
+            else if (c == "STAB") { for (int b = 0; b < 4; ++b) for (double t : { 0.5, 1.5, 2.5, 3.25, 3.5 }) if (! (b == 3 && t > 3)) for (int n : ch[b]) note (b * 4 + t, 0.2, n); }
+            else note (0, 13, 54);
+        }
+        if (argc > 3 && std::string (argv[3]) == "long")   // note lunghe mono in fa diesis minore
+        { ev.clear(); beats = 16; note (0, 7.9, 66); note (8, 3.9, 69); note (12, 3.5, 64); }
         std::sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.beat < b.beat; });
         MotionData md[3]; int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
         crucible::Engine e; e.setParams (paramsFromValues (v, md)); e.prepare (SR); e.setTempo (BPM);
