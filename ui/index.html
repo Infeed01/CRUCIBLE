@@ -192,7 +192,7 @@ function loadPreset(i){if(i<0||i>=PRESETS.length)return;CURP=i;$("#psel").value=
 function stepPreset(d){if(!PRESETS.length)return;loadPreset(((CURP<0?(d>0?-1:0):CURP)+d+PRESETS.length)%PRESETS.length)}
 function drawOrder(){FXO.forEach((id,pos)=>{const b=$(`[data-fx="${id}"]`);if(b)b.style.order=pos;const n=$(`[data-fxn="${id}"]`);if(n)n.textContent=(pos+1)+"."})}
 function onTick(t){if(t.presets)setPresets(t.presets,CURP);if(typeof t.preset==="number"&&t.preset!==CURP){CURP=t.preset;$("#psel").value=String(CURP)}if(t.fxo){FXO=t.fxo;drawOrder()}if(t.p)for(const id in t.p){const p=PR[id];if(!p)continue;p.n=t.p[id][0];p.v=t.p[id][1];refresh(id)}
- if(t.md){CUSTOM=t.md;for(const i of[1,2,3])drawMotion(i)}if(t.seedDone)pour();if(typeof t.seedBusy==="boolean")$("#seed").textContent=t.seedBusy?"...":"SEED";if(typeof t.likes==="number")$("#taste").textContent="taste "+t.likes+" kept / "+t.dislikes+" trashed";if(t.sp)spec=t.sp;if(typeof t.voices==="number")voices=t.voices;if(t.bpm)bpm=t.bpm;$("#info").textContent=voices+(voices===1?" voice · ":" voices · ")+Math.round(bpm)+" BPM"}
+ if(t.md){CUSTOM=t.md;for(const i of[1,2,3])drawMotion(i)}if(t.seedDone)pour();if(typeof t.seedBusy==="boolean"){const s=t.seedBusy?"...":"SEED",b=$("#seed");if(b.textContent!==s)b.textContent=s}if(typeof t.likes==="number"){const s="taste "+t.likes+" kept / "+t.dislikes+" trashed",e=$("#taste");if(e.textContent!==s)e.textContent=s}if(t.sp)spec=t.sp;if(typeof t.voices==="number")voices=t.voices;if(t.bpm)bpm=t.bpm;$("#info").textContent=voices+(voices===1?" voice · ":" voices · ")+Math.round(bpm)+" BPM"}
 
 // ---------- SEED / MUTATE (first version, in the page) ----------
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
