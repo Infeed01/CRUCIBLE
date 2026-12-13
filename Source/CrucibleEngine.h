@@ -25,7 +25,7 @@ enum FiltPos { kPre = 0, kLoop, kPost };
 enum DistType { kTube = 0, kFold, kClip, kDiode, kRectify, kLoFi, kHarmonic, kBias, kMelt, kNumDistTypes };
 
 enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren };
-enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kNumDests };
+enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kNumDests };
 
 // MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
 struct Motion
@@ -357,6 +357,7 @@ public:
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
             s.ch = channel & 31;
+            if (u == 0) leadStrand = vi * kMaxUnison;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
         }
@@ -371,6 +372,8 @@ public:
             }
     }
     void allNotesOff() noexcept { for (int n = 0; n < 128; ++n) noteOff (n); }
+    // movimento dei MOTION destinato agli effetti (che sono globali): si prende dalla nota piu recente
+    double fxMod (int k) const noexcept { return fxModOut[k & 3]; }
     int activeVoices() const noexcept { int c = 0; for (int i = 0; i < kMaxVoices; ++i) if (voiceSounding (i)) ++c; return c; }
 
     // scrive n campioni stereo alla frequenza dell'host
@@ -402,6 +405,7 @@ public:
                 outL[done + i] = (float) (aL * sm.outGain); outR[done + i] = (float) (aR * sm.outGain);
             }
             for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voiceSounding (i)) voices[i].active = false;
+            if (leadStrand >= 0 && ! strands[(size_t) leadStrand].active) { leadStrand = -1; for (auto& m : fxModOut) m = 0; }
             done += chunk;
         }
     }
@@ -409,6 +413,7 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
+    double fxModOut[4] = { 0, 0, 0, 0 }; int leadStrand = -1;
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {};
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
@@ -485,6 +490,7 @@ private:
             s.mod[mo.dest] += v * mo.depth * s.hordeDepth;
         }
         s.tBeats += dBeats;
+        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
         {
             const double pt = std::max (chPress[0], chPress[s.ch]), st = std::max (chSlide[0], chSlide[s.ch]);
             s.press += (pt - s.press) * 0.03; s.slide += (st - s.slide) * 0.03;

@@ -3,39 +3,9 @@
 #include "CrucibleEngine.h"
 #include "CrucibleFx.h"
 #include "Seed.h"
+#include "ParamMap.h"
 #include <array>
 #include <atomic>
-
-// elenco unico degli id dei parametri: da qui nascono sia l'enum sia la tabella dei nomi
-#define CRUCIBLE_FILTER_IDS(X, S) X(fType##S) X(fPos##S) X(fCut##S) X(fRes##S) X(fDrive##S) X(fEnv##S) X(fDecay##S) X(fKey##S) X(fFm##S) X(fMix##S)
-#define CRUCIBLE_MOTION_IDS(X, M) X(M##Form) X(M##Dest) X(M##Depth) X(M##Rate) X(M##Var) X(M##Shape) X(M##Accel) X(M##Retrig) X(M##Loop)
-#define CRUCIBLE_PARAM_IDS(X) \
-    X(heat) X(temper) \
-    X(waveA) X(ratioA) X(fineA) X(levelA) X(xA) X(yA) X(fbA) \
-    X(waveB) X(ratioB) X(fineB) X(levelB) X(xB) X(yB) X(fmBA) \
-    X(ratioC) X(amtC) X(ratioD) X(amtD) X(fmDecay) \
-    X(forgeType) X(forgeSend) X(forgeDrive) X(forgeParam) X(forgeFeedback) X(forgeToA) X(forgeLevel) \
-    CRUCIBLE_FILTER_IDS(X, A) CRUCIBLE_FILTER_IDS(X, B) X(routing) \
-    X(driveType) X(drive) X(driveParam) X(driveMix) X(core) \
-    X(att) X(dec) X(sus) X(rel) \
-    X(unison) X(detune) X(width) X(bite) X(sub) X(drift) X(bendRange) X(out) X(horde) \
-    CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
-    X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
-    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(frOn) X(frLen) X(frLevel) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows) X(quality)
-
-namespace pid
-{
-#define X(name) name,
-enum Id { CRUCIBLE_PARAM_IDS(X) count };
-#undef X
-extern const char* const names[count];
-}
-
-struct MotionData
-{
-    int kind = 0, n = 16;                 // 0 scalini, 1 curva
-    float steps[16] = {}, slide[16] = {}, pts[8] = {};
-};
 
 class CrucibleProcessor : public juce::AudioProcessor
 {
@@ -91,6 +61,15 @@ public:
     // SEED: genera candidati, li ascolta offline, tiene il migliore. I giudizi insegnano i gusti.
     void requestSeed (int category);
     void rateCurrent (bool like);
+    void requestMutate();
+
+    // preset: quelli di fabbrica (dentro il plugin) e quelli salvati dall'utente (file nella cartella dei preset)
+    struct Preset { juce::String name, category; bool user = false; Values values {}; juce::File file; };
+    int getNumPresets() const { return (int) presets.size(); }
+    const Preset& getPreset (int i) const { return presets[(size_t) i]; }
+    void loadPreset (int index);
+    bool saveUserPreset (const juce::String& name);
+    std::atomic<int> currentPreset { -1 }, presetVersion { 0 };
     std::atomic<bool> seedBusy { false };
     std::atomic<int> seedDone { 0 }, tasteLikes { 0 }, tasteDislikes { 0 };
 
@@ -122,6 +101,14 @@ private:
 
     std::unique_ptr<SeedThread> seedThread;
     std::atomic<int> pendingCategory { -1 };
+    static constexpr int kMutate = 100;
+    std::array<bool, pid::count> isFloat {};
+    std::vector<Preset> presets;
+    void loadFactoryPresets();
+    void scanUserPresets();
+    juce::File userPresetFolder() const;
+    std::unique_ptr<juce::XmlElement> stateXml();
+    void restoreFromXml (const juce::XmlElement& xml);
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (CrucibleProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CrucibleProcessor)

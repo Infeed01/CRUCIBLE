@@ -1,14 +1,9 @@
 #include "PluginProcessor.h"
+#include "BinaryData.h"
 #if ! CRUCIBLE_NO_WEBVIEW
  #include "WebEditor.h"
 #endif
 
-namespace pid
-{
-#define X(name) #name,
-const char* const names[count] = { CRUCIBLE_PARAM_IDS(X) };
-#undef X
-}
 
 using APF = juce::AudioParameterFloat;
 using APC = juce::AudioParameterChoice;
@@ -21,14 +16,6 @@ static NR logRange (float lo, float hi, float centre)
     NR r (lo, hi); r.setSkewForCentre (centre); return r;
 }
 
-// forme pronte dei MOTION
-static const double kEmo[16] = { 5.0, 5.25, 4.4, 4.65, 3.2, 2.87, 3.94, 3.94, 4.3, 1.91, 3.94, 3.94, 1.71, 2.87, 1.91, 1.91 }; // ottave, dallo screech di riferimento
-static const double kEmoSlide[16] = { 0.1, 1.0, 0.1, 1.0, 0.3, 0.1, 0.1, 0.1, 0.1, 0.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 };
-static const double kOct[8] = { 0.0, 1.0, 0.58, 1.58, 1.0, 2.0, 0.58, 0.0 };
-static const double kUp[8] = { 0.0, 0.03, 0.1, 0.2, 0.35, 0.55, 0.78, 1.0 };
-static const double kGesture[8] = { 0.0, 0.9, 0.6, -0.3, 0.4, 1.0, 0.7, -0.8 };
-static const double kBeats[8] = { 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 };
-
 juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
@@ -36,7 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     const juce::StringArray dists { "Tube", "Fold", "Hard Clip", "Diode", "Rectify", "Lo-Fi", "Harmonic", "Bias", "Melt" };
     const juce::StringArray filts { "Off", "LP 12", "Ladder 24", "Band", "High", "Notch", "Comb +", "Comb -", "Phaser", "Ring", "Vox" };
     const juce::StringArray poss { "Pre", "Loop", "Post" };
-    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level" };
+    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift" };
     auto f = [&l] (const juce::String& id, const juce::String& name, NR range, float def) { l.add (std::make_unique<APF> (juce::ParameterID { id, 1 }, name, range, def)); };
     auto c = [&l] (const juce::String& id, const juce::String& name, const juce::StringArray& items, int def) { l.add (std::make_unique<APC> (juce::ParameterID { id, 1 }, name, items, def)); };
     auto b = [&l] (const juce::String& id, const juce::String& name, bool def) { l.add (std::make_unique<APB> (juce::ParameterID { id, 1 }, name, def)); };
@@ -172,20 +159,30 @@ public:
             std::vector<std::vector<float>> likes, dislikes;
             { const juce::ScopedLock sl (proc.tasteLock); likes = proc.likes; dislikes = proc.dislikes; }
 
+            const bool mutate = cat == CrucibleProcessor::kMutate;
+            const auto base = proc.currentValues();
             CrucibleProcessor::Values best {}; double bestScore = -1.0e9;
             static const int notes[seed::kNumCategories][3] = { { 66, -1, -1 }, { 66, -1, -1 }, { 33, -1, -1 }, { 57, 60, 64 }, { 69, -1, -1 }, { 57, -1, -1 } };
-            const double sr = 48000.0; const int hold = cat == seed::kPad ? 43200 : 21600, total = hold + 7200;
+            const double sr = 48000.0; const int hold = (! mutate && cat == seed::kPad) ? 43200 : 21600, total = hold + 7200;
             std::vector<float> L ((size_t) total), R ((size_t) total);
             for (int k = 0; k < 12 && ! threadShouldExit(); ++k)
             {
-                const auto cand = proc.generate (cat, rng);
+                auto cand = mutate ? base : proc.generate (cat, rng);
+                if (mutate)   // piccole variazioni del suono attuale: solo le manopole continue del synth, non gli effetti
+                    for (int i = 0; i < (int) pid::sqOn; ++i)
+                    {
+                        if (! proc.isFloat[(size_t) i] || i == pid::out || i == pid::ratioA || i == pid::fineA || i == pid::fineB || i == pid::att || i == pid::dec || i == pid::sus || i == pid::rel || rng.nextFloat() > 0.45f) continue;
+                        auto* r = proc.params[(size_t) i];
+                        const float nv = juce::jlimit (0.0f, 1.0f, r->convertTo0to1 (cand[(size_t) i]) + (rng.nextFloat() - 0.5f) * 0.14f);
+                        cand[(size_t) i] = r->convertFrom0to1 (nv);
+                    }
                 eng->setParams (proc.buildParams (cand));
                 eng->prepare (sr); eng->setTempo (150.0);
-                for (int n : notes[cat]) if (n >= 0) eng->noteOn (n, 1.0);
+                for (int n : notes[mutate ? 1 : cat]) if (n >= 0) eng->noteOn (n, 1.0);
                 eng->render (L.data(), R.data(), hold); eng->allNotesOff(); eng->render (L.data() + hold, R.data() + hold, total - hold);
                 for (int i = 0; i < total; ++i) L[(size_t) i] = 0.5f * (L[(size_t) i] + R[(size_t) i]);
                 const auto feat = seed::analyze (L.data(), total, sr);
-                const double score = seed::ruleScore (feat, cat) + seed::tasteScore (proc.normalised (cand), likes, dislikes) + 0.05 * rng.nextDouble();
+                const double score = (mutate ? (feat.valid ? 0.0 : -99.0) : seed::ruleScore (feat, cat)) + seed::tasteScore (proc.normalised (cand), likes, dislikes) + 0.05 * rng.nextDouble();
                 if (score > bestScore) { bestScore = score; best = cand; }
             }
             if (threadShouldExit()) break;
@@ -218,6 +215,9 @@ CrucibleProcessor::CrucibleProcessor()
     }
     for (int i = 0; i < crucible::kNumFx; ++i) fxOrder[i].store (i);
     loadTaste();
+    for (int i = 0; i < pid::count; ++i) isFloat[(size_t) i] = dynamic_cast<juce::AudioParameterFloat*> (params[(size_t) i]) != nullptr;
+    loadFactoryPresets();
+    scanUserPresets();
     { juce::WeakReference<CrucibleProcessor> prime (this); }   // crea il riferimento debole sul thread giusto
     seedThread = std::make_unique<SeedThread> (*this);
     seedThread->startThread();
@@ -245,76 +245,21 @@ CrucibleProcessor::Values CrucibleProcessor::currentValues() const
 
 crucible::Params CrucibleProcessor::buildParams (const Values& v) const
 {
-    crucible::Params p;
-    auto d = [&v] (pid::Id i) { return (double) v[(size_t) i]; };
-    auto n = [&v] (pid::Id i) { return (int) std::lround (v[(size_t) i]); };
-    p.heat = d (pid::heat); p.temper = d (pid::temper);
-    p.waveA = n (pid::waveA); p.ratioA = d (pid::ratioA); p.fineA = d (pid::fineA); p.levelA = d (pid::levelA); p.xA = d (pid::xA); p.yA = d (pid::yA); p.fbA = d (pid::fbA);
-    p.waveB = n (pid::waveB); p.ratioB = d (pid::ratioB); p.fineB = d (pid::fineB); p.levelB = d (pid::levelB); p.xB = d (pid::xB); p.yB = d (pid::yB); p.fmBA = d (pid::fmBA);
-    p.ratioC = d (pid::ratioC); p.amtC = d (pid::amtC); p.ratioD = d (pid::ratioD); p.amtD = d (pid::amtD); p.fmDecay = d (pid::fmDecay);
-    p.forgeType = n (pid::forgeType); p.forgeSend = d (pid::forgeSend); p.forgeDrive = d (pid::forgeDrive); p.forgeParam = d (pid::forgeParam);
-    p.forgeFeedback = d (pid::forgeFeedback); p.forgeToA = d (pid::forgeToA); p.forgeLevel = d (pid::forgeLevel);
-    p.fA.type = n (pid::fTypeA); p.fA.pos = n (pid::fPosA); p.fA.cutoff = d (pid::fCutA); p.fA.res = d (pid::fResA); p.fA.drive = d (pid::fDriveA);
-    p.fA.env = d (pid::fEnvA); p.fA.decay = d (pid::fDecayA); p.fA.key = d (pid::fKeyA); p.fA.fm = d (pid::fFmA); p.fA.mix = d (pid::fMixA);
-    p.fB.type = n (pid::fTypeB); p.fB.pos = n (pid::fPosB); p.fB.cutoff = d (pid::fCutB); p.fB.res = d (pid::fResB); p.fB.drive = d (pid::fDriveB);
-    p.fB.env = d (pid::fEnvB); p.fB.decay = d (pid::fDecayB); p.fB.key = d (pid::fKeyB); p.fB.fm = d (pid::fFmB); p.fB.mix = d (pid::fMixB);
-    p.routing = n (pid::routing);
-    p.driveType = n (pid::driveType); p.drive = d (pid::drive); p.driveParam = d (pid::driveParam); p.driveMix = d (pid::driveMix); p.core = d (pid::core);
-    p.att = d (pid::att); p.dec = d (pid::dec); p.sus = d (pid::sus); p.rel = d (pid::rel);
-    p.unison = n (pid::unison); p.detune = d (pid::detune); p.width = d (pid::width); p.bite = d (pid::bite); p.sub = d (pid::sub); p.drift = d (pid::drift);
-    p.bendRange = d (pid::bendRange); p.outGain = std::pow (10.0, d (pid::out) / 20.0); p.horde = d (pid::horde);
-    p.pressDest = n (pid::pressDest); p.pressAmt = d (pid::pressAmt); p.slideDest = n (pid::slideDest); p.slideAmt = d (pid::slideAmt);
-
-    static const pid::Id first[3] = { pid::m1Form, pid::m2Form, pid::m3Form };
+    MotionData md[3];
     for (int i = 0; i < 3; ++i)
     {
-        const int base = (int) first[i];
-        auto mv = [&v, base] (int off) { return (double) v[(size_t) (base + off)]; };   // ordine: Form Dest Depth Rate Var Shape Accel Retrig Loop
-        auto& mo = p.motion[i];
-        const int form = (int) std::lround (mv (0));
-        mo.dest = (int) std::lround (mv (1)); mo.depth = mv (2);
-        mo.beats = kBeats[juce::jlimit (0, 7, (int) std::lround (mv (3)))];
-        mo.variation = mv (4); mo.shape = mv (5); mo.accel = mv (6); mo.retrig = mv (7) > 0.5; mo.loop = mv (8) > 0.5;
-        switch (form)
-        {
-            case 0: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kEmo[k] / 6.0; mo.slide[k] = kEmoSlide[k]; } break;
-            case 1: mo.kind = crucible::kMotionSteps; mo.nSteps = 8; for (int k = 0; k < 8; ++k) { mo.steps[k] = kOct[k] / 6.0; mo.slide[k] = 0.15; } break;
-            case 2: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kUp[k]; break;
-            case 3: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = -kUp[k]; break;
-            case 4: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kGesture[k]; break;
-            case 5: mo.kind = crucible::kMotionSiren; break;
-            default: // disegnato a mano
-                mo.kind = mdKind[i].load (std::memory_order_relaxed) == 1 ? crucible::kMotionCurve : crucible::kMotionSteps;
-                mo.nSteps = juce::jlimit (1, 16, mdN[i].load (std::memory_order_relaxed));
-                for (int k = 0; k < 16; ++k) { mo.steps[k] = mdSteps[i][k].load (std::memory_order_relaxed); mo.slide[k] = mdSlide[i][k].load (std::memory_order_relaxed); }
-                for (int k = 0; k < 8; ++k) mo.pts[k] = mdPts[i][k].load (std::memory_order_relaxed);
-                break;
-        }
+        md[i].kind = mdKind[i].load (std::memory_order_relaxed); md[i].n = mdN[i].load (std::memory_order_relaxed);
+        for (int k = 0; k < 16; ++k) { md[i].steps[k] = mdSteps[i][k].load (std::memory_order_relaxed); md[i].slide[k] = mdSlide[i][k].load (std::memory_order_relaxed); }
+        for (int k = 0; k < 8; ++k) md[i].pts[k] = mdPts[i][k].load (std::memory_order_relaxed);
     }
-    return p;
+    return paramsFromValues (v.data(), md);
 }
 
 crucible::FxParams CrucibleProcessor::buildFx (const Values& v) const
 {
-    crucible::FxParams q;
-    auto d = [&v] (pid::Id i) { return (double) v[(size_t) i]; };
-    auto on = [&v] (pid::Id i) { return v[(size_t) i] > 0.5f; };
-    auto n = [&v] (pid::Id i) { return (int) std::lround (v[(size_t) i]); };
-    for (int i = 0; i < crucible::kNumFx; ++i) q.order[i] = juce::jlimit (0, (int) crucible::kNumFx - 1, fxOrder[i].load (std::memory_order_relaxed));
-    q.heat = d (pid::heat);
-    q.sqOn = on (pid::sqOn); q.sqAmt = d (pid::sqAmt); q.sqSpeed = d (pid::sqSpeed); q.sqBright = d (pid::sqBright); q.sqLink = d (pid::sqLink);
-    q.shOn = on (pid::shOn); q.shHz = d (pid::shHz); q.shMix = d (pid::shMix); q.shSpread = on (pid::shSpread); q.shLink = d (pid::shLink);
-    static const double chB[4] = { 0.125, 0.25, 0.5, 1.0 }, ecB[6] = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
-    q.chOn = on (pid::chOn); q.chPattern = n (pid::chPattern); q.chDepth = d (pid::chDepth); q.chSmooth = d (pid::chSmooth); q.chBeats = chB[juce::jlimit (0, 3, n (pid::chRate))]; q.chLink = d (pid::chLink);
-    q.ecOn = on (pid::ecOn); q.ecBeats = ecB[juce::jlimit (0, 5, n (pid::ecRate))]; q.ecFeedback = d (pid::ecFeedback); q.ecBurn = d (pid::ecBurn); q.ecTone = d (pid::ecTone); q.ecMix = d (pid::ecMix);
-    q.ecDuck = d (pid::ecDuck); q.ecDuckRel = d (pid::ecDuckRel); q.ecPing = on (pid::ecPing); q.ecLink = d (pid::ecLink);
-    q.rvOn = on (pid::rvOn); q.rvType = n (pid::rvType); q.rvSize = d (pid::rvSize); q.rvDecay = d (pid::rvDecay); q.rvPre = d (pid::rvPre); q.rvTone = d (pid::rvTone); q.rvLowCut = d (pid::rvLowCut);
-    q.rvMix = d (pid::rvMix); q.rvDuck = d (pid::rvDuck); q.rvDuckRel = d (pid::rvDuckRel); q.rvLink = d (pid::rvLink);
-    q.wdOn = on (pid::wdOn); q.wdAmt = d (pid::wdAmt); q.wdRate = d (pid::wdRate); q.wdLink = d (pid::wdLink);
-    q.frOn = on (pid::frOn); q.frLen = d (pid::frLen); q.frLevel = d (pid::frLevel);
-    q.clOn = on (pid::clOn); q.clDrive = d (pid::clDrive); q.clHard = d (pid::clHard); q.clLink = d (pid::clLink);
-    q.klOn = on (pid::klOn); q.klDepth = d (pid::klDepth); q.klRel = d (pid::klRel); q.klLows = d (pid::klLows);
-    return q;
+    int order[crucible::kNumFx];
+    for (int i = 0; i < crucible::kNumFx; ++i) order[i] = fxOrder[i].load (std::memory_order_relaxed);
+    return fxFromValues (v.data(), order);
 }
 
 void CrucibleProcessor::setFxOrder (const int* order)
@@ -379,6 +324,8 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     if (pos < n) engine.render (L + pos, R + pos, n - pos);
     midi.clear();
     auto fxp = buildFx (vals); fxp.bpm = currentBpm.load (std::memory_order_relaxed);
+    fxp.ecMix = juce::jlimit (0.0, 1.0, fxp.ecMix + engine.fxMod (0)); fxp.rvMix = juce::jlimit (0.0, 1.0, fxp.rvMix + engine.fxMod (1));
+    fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3);
     fx.setParams (fxp);
     fx.process (L, R, n, hostBeats);
     int w = scopePos.load (std::memory_order_relaxed);
@@ -415,7 +362,7 @@ MotionData CrucibleProcessor::getMotionData (int slot) const
 }
 
 // ---------------- stato ----------------
-void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)
+std::unique_ptr<juce::XmlElement> CrucibleProcessor::stateXml()
 {
     auto state = apvts.copyState();
     for (int s = 0; s < 3; ++s)
@@ -428,13 +375,23 @@ void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.setProperty ("motion" + juce::String (s + 1), txt, nullptr);
     }
     { juce::String o; for (int i = 0; i < crucible::kNumFx; ++i) o << fxOrder[i].load() << " "; state.setProperty ("fxOrder", o.trim(), nullptr); }
-    if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
+    return state.createXml();
+}
+
+void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    if (auto xml = stateXml()) copyXmlToBinary (*xml, destData);
 }
 
 void CrucibleProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto xml = getXmlFromBinary (data, sizeInBytes);
-    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+    if (auto xml = getXmlFromBinary (data, sizeInBytes)) restoreFromXml (*xml);
+}
+
+void CrucibleProcessor::restoreFromXml (const juce::XmlElement& xmlRef)
+{
+    const auto* xml = &xmlRef;
+    if (! xml->hasTagName (apvts.state.getType())) return;
     auto state = juce::ValueTree::fromXml (*xml);
     for (int s = 0; s < 3; ++s)
     {
@@ -454,6 +411,13 @@ void CrucibleProcessor::setStateInformation (const void* data, int sizeInBytes)
 }
 
 // ---------------- SEED ----------------
+void CrucibleProcessor::requestMutate()
+{
+    if (seedBusy.exchange (true)) return;
+    pendingCategory.store (kMutate);
+    seedThread->notify();
+}
+
 void CrucibleProcessor::requestSeed (int category)
 {
     if (seedBusy.exchange (true)) return;
@@ -535,6 +499,76 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt, quality }) v[(size_t) keep] = cur[(size_t) keep];
     for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = cur[(size_t) i];
     return v;
+}
+
+// ---------------- preset ----------------
+juce::File CrucibleProcessor::userPresetFolder() const
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("INFEED").getChildFile ("CRUCIBLE").getChildFile ("Presets");
+}
+
+void CrucibleProcessor::loadFactoryPresets()
+{
+    juce::StringArray lines; lines.addLines (juce::String::fromUTF8 (BinaryData::factory_txt, BinaryData::factory_txtSize));
+    Values defaults; for (int i = 0; i < pid::count; ++i) defaults[(size_t) i] = params[(size_t) i]->convertFrom0to1 (params[(size_t) i]->getDefaultValue());
+    for (auto& line : lines)
+    {
+        juce::StringArray part; part.addTokens (line, "|", "");
+        if (part.size() < 3) continue;
+        Preset p; p.category = part[0].trim(); p.name = part[1].trim(); p.values = defaults;
+        juce::StringArray kv; kv.addTokens (part[2], " ", "");
+        for (auto& t : kv)
+        {
+            const auto id = t.upToFirstOccurrenceOf ("=", false, false);
+            for (int i = 0; i < pid::count; ++i) if (id == pid::names[i]) { p.values[(size_t) i] = t.fromFirstOccurrenceOf ("=", false, false).getFloatValue(); break; }
+        }
+        presets.push_back (std::move (p));
+    }
+}
+
+void CrucibleProcessor::scanUserPresets()
+{
+    presets.erase (std::remove_if (presets.begin(), presets.end(), [] (const Preset& p) { return p.user; }), presets.end());
+    auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.crucible");
+    files.sort();
+    for (auto& f : files) { Preset p; p.user = true; p.category = "USER"; p.name = f.getFileNameWithoutExtension(); p.file = f; presets.push_back (std::move (p)); }
+    presetVersion.fetch_add (1);
+}
+
+void CrucibleProcessor::loadPreset (int index)
+{
+    if (index < 0 || index >= (int) presets.size()) return;
+    const auto& p = presets[(size_t) index];
+    if (p.user)
+    {
+        if (auto xml = juce::parseXML (p.file)) restoreFromXml (*xml);
+    }
+    else
+    {
+        for (int i = 0; i < pid::count; ++i)
+        {
+            if (i == pid::quality || i == pid::mpe || i == pid::bendRange) continue;   // scelte di lavoro, non del suono
+            auto* r = params[(size_t) i];
+            const float nv = r->convertTo0to1 (p.values[(size_t) i]);
+            if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
+        }
+        int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
+        setFxOrder (order);
+    }
+    currentPreset.store (index);
+}
+
+bool CrucibleProcessor::saveUserPreset (const juce::String& name)
+{
+    const auto clean = juce::File::createLegalFileName (name.trim()).substring (0, 40);
+    if (clean.isEmpty()) return false;
+    auto xml = stateXml(); if (xml == nullptr) return false;
+    const auto folder = userPresetFolder(); folder.createDirectory();
+    const auto file = folder.getChildFile (clean + ".crucible");
+    if (! file.replaceWithText (xml->toString())) return false;
+    scanUserPresets();
+    for (int i = 0; i < (int) presets.size(); ++i) if (presets[(size_t) i].user && presets[(size_t) i].name == clean) currentPreset.store (i);
+    return true;
 }
 
 // ---------------- gusti ----------------

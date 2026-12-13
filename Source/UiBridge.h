@@ -49,6 +49,9 @@ public:
         o->setProperty ("params", list);
         o->setProperty ("version", JucePlugin_VersionString);
         o->setProperty ("md", motionData());
+        o->setProperty ("presets", presetList());
+        o->setProperty ("preset", proc.currentPreset.load());
+        lastPresetVersion = proc.presetVersion.load();
         o->setProperty ("fxo", fxOrder()); lastFxVersion = proc.fxVersion.load();
         lastMotionVersion = proc.motionVersion.load();
         lastSeedDone = proc.seedDone.load();
@@ -75,6 +78,8 @@ public:
         o->setProperty ("bpm", std::round (proc.currentBpm.load() * 100.0) / 100.0);
         o->setProperty ("voices", proc.voiceCount.load());
         o->setProperty ("seedBusy", proc.seedBusy.load());
+        o->setProperty ("preset", proc.currentPreset.load());
+        if (const int pv = proc.presetVersion.load(); pv != lastPresetVersion) { lastPresetVersion = pv; o->setProperty ("presets", presetList()); }
         o->setProperty ("likes", proc.tasteLikes.load());
         o->setProperty ("dislikes", proc.tasteDislikes.load());
         if (const int sd = proc.seedDone.load(); sd != lastSeedDone) { lastSeedDone = sd; o->setProperty ("seedDone", true); }
@@ -108,6 +113,9 @@ public:
     void handle (const juce::var& msg)
     {
         const auto t = msg.getProperty ("t", "").toString();
+        if (t == "mutate") { proc.requestMutate(); return; }
+        if (t == "preset") { proc.loadPreset ((int) msg.getProperty ("i", -1)); return; }
+        if (t == "savePreset") { proc.saveUserPreset (msg.getProperty ("name", "").toString()); return; }
         if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }
         if (t == "rate") { proc.rateCurrent ((bool) msg.getProperty ("like", false)); return; }
         if (t == "fxorder")
@@ -146,6 +154,19 @@ public:
     }
 
 private:
+    juce::var presetList() const
+    {
+        juce::Array<juce::var> all;
+        for (int i = 0; i < proc.getNumPresets(); ++i)
+        {
+            const auto& p = proc.getPreset (i);
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("n", p.name); o->setProperty ("c", p.category); o->setProperty ("u", p.user);
+            all.add (juce::var (o));
+        }
+        return all;
+    }
+
     juce::var motionData() const
     {
         juce::Array<juce::var> all;
@@ -171,6 +192,7 @@ private:
         return a;
     }
 
+    int lastPresetVersion = 0;
     int lastMotionVersion = 0, lastSeedDone = 0, lastFxVersion = 0;
     CrucibleProcessor& proc;
     std::vector<juce::RangedAudioParameter*> params;
