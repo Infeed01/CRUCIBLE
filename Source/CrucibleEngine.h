@@ -69,12 +69,16 @@ struct Params
     double bendRange = 12, outGain = 1;
     Motion motion[3];
     double horde = 0; // ogni voce dell'unison esegue i MOTION a modo suo
+    // espressione per nota (MPE) o globale: pressione e slide muovono una destinazione
+    int pressDest = kDestHeat, slideDest = kDestOff;
+    double pressAmt = 0.5, slideAmt = 0.5, mpeBendRange = 48;
 };
 
 // ---------- matematica veloce ----------
+inline double ffloor (double x) noexcept { const double t = (double) (long long) x; return t > x ? t - 1.0 : t; }
 inline double fastSinTurn (double p) noexcept // seno di una fase espressa in giri
 {
-    double x = p - std::floor (p + 0.5);
+    double x = p - ffloor (p + 0.5);
     if (x > 0.25) x = 0.5 - x; else if (x < -0.25) x = -0.5 - x;
     const double y = kTwoPi * x, y2 = y * y;
     return y * (1 + y2 * (-1.0 / 6 + y2 * (1.0 / 120 + y2 * (-1.0 / 5040 + y2 * (1.0 / 362880)))));
@@ -125,7 +129,7 @@ inline double distort (DistState& ds, double x, double d, int type, double p, do
         case kLoFi:
         {
             z = fastTanh (d * x);
-            if (ds.cnt <= 0) { const double q = std::pow (2.0, 16 - 13 * p); ds.hold = std::floor (z * q + 0.5) / q; ds.cnt = 1 + (int) (p * p * 300 * fs / 384000.0); }
+            if (ds.cnt <= 0) { const double q = std::pow (2.0, 16 - 13 * p); ds.hold = ffloor (z * q + 0.5) / q; ds.cnt = 1 + (int) (p * p * 300 * fs / 384000.0); }
             ds.cnt--; return ds.hold;
         }
         case kHarmonic:
@@ -142,7 +146,7 @@ inline double distort (DistState& ds, double x, double d, int type, double p, do
         }
         case kMelt:
         {
-            const double m = 0.5 + 0.5 * fastSinTurn (fundTurn * (1 + std::floor (p * 3.99)));
+            const double m = 0.5 + 0.5 * fastSinTurn (fundTurn * (1 + ffloor (p * 3.99)));
             return (1 - m) * fastTanh (d * x) + m * fastSinTurn (1.3 * d * x / kTwoPi);
         }
         default: // tube: p sfuma verso il wavefold
@@ -160,12 +164,13 @@ struct FiltCoef { double g = 0, gl = 0, per = 100, ap = 0, inc = 0, vg[3] = { 0,
 
 struct FiltState
 {
-    double lp = 0, bp = 0, s[4] = { 0, 0, 0, 0 }, vl[3] = { 0, 0, 0 }, vb[3] = { 0, 0, 0 }, ap[6] = { 0, 0, 0, 0, 0, 0 }, fbk = 0, rph = 0;
+    double lp = 0, bp = 0, s[4] = { 0, 0, 0, 0 }, ts[4] = { 0, 0, 0, 0 }, vl[3] = { 0, 0, 0 }, vb[3] = { 0, 0, 0 }, ap[6] = { 0, 0, 0, 0, 0, 0 }, fbk = 0, rph = 0;
     std::vector<float> cb; int cw = 0;
     void reset() noexcept
     {
         lp = bp = fbk = rph = 0; cw = 0;
         for (auto& v : s) v = 0;
+        for (auto& v : ts) v = 0;
         for (auto& v : vl) v = 0;
         for (auto& v : vb) v = 0;
         for (auto& v : ap) v = 0;
@@ -201,10 +206,12 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
         case kLadder:
         {
             const double g = c.gl, k = 4.2 * res, in = x - k * st.s[3];
-            st.s[0] += g * (fastTanh (in) - fastTanh (st.s[0]));
-            st.s[1] += g * (fastTanh (st.s[0]) - fastTanh (st.s[1]));
-            st.s[2] += g * (fastTanh (st.s[1]) - fastTanh (st.s[2]));
-            st.s[3] += g * (fastTanh (st.s[2]) - fastTanh (st.s[3]));
+            // st.ts[] tiene la tanh di ogni stadio calcolata al campione prima: 5 tanh invece di 8
+            st.s[0] += g * (fastTanh (in) - st.ts[0]); const double t0 = fastTanh (st.s[0]);
+            st.s[1] += g * (t0 - st.ts[1]);            const double t1 = fastTanh (st.s[1]);
+            st.s[2] += g * (t1 - st.ts[2]);            const double t2 = fastTanh (st.s[2]);
+            st.s[3] += g * (t2 - st.ts[3]);
+            st.ts[0] = t0; st.ts[1] = t1; st.ts[2] = t2; st.ts[3] = fastTanh (st.s[3]);
             return st.s[3] * (1 + 0.6 * k);
         }
         case kCombPlus: case kCombMinus:
@@ -223,7 +230,7 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
             st.fbk = fastTanh (y); return 0.5 * (x + y) * (1 + res);
         }
         case kRing:
-            st.rph += c.inc; st.rph -= std::floor (st.rph);
+            st.rph += c.inc; st.rph -= ffloor (st.rph);
             return x * ((1 - res) * 0.5 + (0.5 + 0.5 * res) * fastSinTurn (st.rph)) * 1.4;
         case kVox:
         {
@@ -252,7 +259,7 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
 // oscillatore XY a phase distortion: X piega la fase, Y aggiunge il ciclo risonante
 inline double oscXY (double phase, double x, double y) noexcept
 {
-    const double p = phase - std::floor (phase);
+    const double p = phase - ffloor (phase);
     if (x < 1e-4 && y < 1e-4) return fastSinTurn (p);
     const double d = 0.5 - 0.47 * x, w = p < d ? 0.5 * p / d : 0.5 + 0.5 * (p - d) / (1 - d);
     const double base = fastSinTurn (w);
@@ -261,7 +268,7 @@ inline double oscXY (double phase, double x, double y) noexcept
 }
 inline double oscWave (int wave, double phase, double x, double y) noexcept
 {
-    if (wave == kSaw) { const double p = phase - std::floor (phase); return 2 * p - 1; }
+    if (wave == kSaw) { const double p = phase - ffloor (phase); return 2 * p - 1; }
     if (wave == kXY) return oscXY (phase, x, y);
     return fastSinTurn (phase);
 }
@@ -275,11 +282,12 @@ struct Strand
     double ph[4] = { 0, 0, 0, 0 }, pc = 0, y[4] = { 0, 0, 0, 0 }, yp[4] = { 0, 0, 0, 0 }, F = 0, Fp = 0;
     double eBiteP = 1, eBiteM = 1, eBiteN = 1, eIdx = 1, eFA = 1, eFB = 1; // inviluppi esponenziali
     FiltState fsA, fsB; FiltCoef cA, cB; DistState dF, dD;
-    double rin = 1e-4, rout = 1e-4, ag = 1, dcx = 0, dcy = 0;
+    double rin = 1e-4, rout = 1e-4, ag = 1, agT = 1, dcx = 0, dcy = 0;
     Biquad cl1, cl2, ch1, ch2, sh1, sh2;
     Rng noise;
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
+    int ch = 0; double press = 0, slide = 0;
     double tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
@@ -292,11 +300,11 @@ struct Strand
         F = Fp = 0; stage = 0; env = 0; active = true;
         eBiteP = eBiteM = eBiteN = eIdx = eFA = eFB = 1;
         fsA.reset(); fsB.reset(); dF = DistState(); dD = DistState();
-        rin = rout = 1e-4; ag = 1; dcx = dcy = 0;
+        rin = rout = 1e-4; ag = 1; agT = 1; dcx = dcy = 0;
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
-        tBeats = 0;
+        tBeats = 0; press = 0; slide = 0;
         for (int k = 0; k < 3; ++k) { sirenPh[k] = 0; for (int j = 0; j < 16; ++j) mvar[k][j] = r.next(); }
         hordeRate = 1 + 0.3 * p.horde * r.next(); hordeDepth = 1 + 0.25 * p.horde * r.next();
         for (auto& m : mod) m = 0;
@@ -324,10 +332,13 @@ public:
         sm = p; ctlCount = 0; counter = 0;
     }
     void setParams (const Params& np) noexcept { p = np; }
-    void setPitchBend (double normalised) noexcept { bend = normalised; } // -1..1
+    // canale 0 = globale (o canale master MPE); 1..16 = espressione della singola nota (MPE)
+    void setPitchBend (double normalised, int channel = 0) noexcept { chBend[channel & 31] = normalised; }
+    void setPressure (double v, int channel = 0) noexcept { chPress[channel & 31] = clampd (v, 0.0, 1.0); }
+    void setSlide (double v, int channel = 0) noexcept { chSlide[channel & 31] = clampd (v, 0.0, 1.0); }
     void setTempo (double beatsPerMinute) noexcept { bpm = clampd (beatsPerMinute, 20.0, 400.0); }
 
-    void noteOn (int note, double vel) noexcept
+    void noteOn (int note, double vel, int channel = 0) noexcept
     {
         int vi = -1; uint64_t oldest = UINT64_MAX;
         for (int i = 0; i < kMaxVoices; ++i) if (! voiceSounding (i)) { vi = i; break; }
@@ -341,6 +352,7 @@ public:
             if (u >= U) { s.active = false; continue; }
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
+            s.ch = channel & 31;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
         }
@@ -393,7 +405,7 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4;
-    Params p, sm; double bend = 0, bpm = 120, freeBeats = 0;
+    Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {};
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
     std::vector<double> bufL, bufR, histL, histR, fir; int histPos = 0, ctlCount = 0; uint64_t counter = 0;
@@ -455,21 +467,27 @@ private:
             }
             else if (mo.kind == kMotionCurve)
             {
-                double u = tb / len; if (mo.loop) u -= std::floor (u); else u = std::min (u, 1.0);
+                double u = tb / len; if (mo.loop) u -= ffloor (u); else u = std::min (u, 1.0);
                 const double x = u * 7; int a = (int) x; if (a > 6) a = 6; const double fr = x - a;
                 v = (mo.pts[a] + mo.variation * 0.25 * s.mvar[k][a]) * (1 - fr) + (mo.pts[a + 1] + mo.variation * 0.25 * s.mvar[k][a + 1]) * fr;
             }
             else
             {
                 const double rate = std::min (64.0, std::pow (2.0, mo.accel * tb / 4.0) * (1 + mo.variation * 0.15 * s.mvar[k][0])) / len;
-                s.sirenPh[k] += rate * dBeats; s.sirenPh[k] -= std::floor (s.sirenPh[k]);
+                s.sirenPh[k] += rate * dBeats; s.sirenPh[k] -= ffloor (s.sirenPh[k]);
                 const double ph = s.sirenPh[k], tri = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph;
                 v = (1 - mo.shape) * tri + mo.shape * fastTanh (6 * tri);
             }
             s.mod[mo.dest] += v * mo.depth * s.hordeDepth;
         }
         s.tBeats += dBeats;
-        const double semis = s.note - 69 + s.cents / 100 + bend * sm.bendRange + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch];
+        {
+            const double pt = std::max (chPress[0], chPress[s.ch]), st = std::max (chSlide[0], chSlide[s.ch]);
+            s.press += (pt - s.press) * 0.03; s.slide += (st - s.slide) * 0.03;
+            if (sm.pressDest != kDestOff) s.mod[sm.pressDest] += sm.pressAmt * s.press;
+            if (sm.slideDest != kDestOff) s.mod[sm.slideDest] += sm.slideAmt * s.slide;
+        }
+        const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch];
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };
         for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], sm.temper) / fs;
@@ -539,7 +557,8 @@ private:
             double D = distort (s.dD, X, hd, sm.driveType, sm.driveParam, s.pc, fs);
             D = (1 - sm.driveMix) * X + sm.driveMix * D;
             s.rin += (X * X - s.rin) * g1; s.rout += (D * D - s.rout) * g1;
-            s.ag += (std::sqrt (s.rin / (s.rout + 1e-9)) - s.ag) * g2; D *= s.ag;
+            if ((i & 3) == 0) s.agT = std::sqrt (s.rin / (s.rout + 1e-9));
+            s.ag += (s.agT - s.ag) * g2; D *= s.ag;
             s.dcy = D - s.dcx + dcR * s.dcy; s.dcx = D; D = s.dcy;
             double out = stage (s, kPost, D, yn[1]);
             if (sm.core > 0)
@@ -551,8 +570,8 @@ private:
             if (sm.sub > 0) { out = s.sh2.tick (s.sh1.tick (out)); out += sm.sub * fastSinTurn (s.pc); }
             const double v = out * s.env * s.vel * 0.4;
             L[i] += v * s.gl; R[i] += v * s.gr;
-            for (int j = 0; j < 4; ++j) { s.ph[j] += s.inc[j]; s.ph[j] -= std::floor (s.ph[j]); }
-            s.pc += s.incC; s.pc -= std::floor (s.pc);
+            for (int j = 0; j < 4; ++j) { s.ph[j] += s.inc[j]; s.ph[j] -= ffloor (s.ph[j]); }
+            s.pc += s.incC; s.pc -= ffloor (s.pc);
             s.eBiteP *= kBP; s.eBiteM *= kBM; s.eBiteN *= kBN; s.eIdx *= kIdx; s.eFA *= kFA; s.eFB *= kFB;
         }
     }

@@ -48,6 +48,9 @@ public:
         }
         o->setProperty ("params", list);
         o->setProperty ("version", JucePlugin_VersionString);
+        o->setProperty ("md", motionData());
+        lastMotionVersion = proc.motionVersion.load();
+        lastSeedDone = proc.seedDone.load();
         return juce::var (o);
     }
 
@@ -70,6 +73,11 @@ public:
         if (any) o->setProperty ("p", juce::var (changed)); else delete changed;
         o->setProperty ("bpm", std::round (proc.currentBpm.load() * 100.0) / 100.0);
         o->setProperty ("voices", proc.voiceCount.load());
+        o->setProperty ("seedBusy", proc.seedBusy.load());
+        o->setProperty ("likes", proc.tasteLikes.load());
+        o->setProperty ("dislikes", proc.tasteDislikes.load());
+        if (const int sd = proc.seedDone.load(); sd != lastSeedDone) { lastSeedDone = sd; o->setProperty ("seedDone", true); }
+        if (const int mv = proc.motionVersion.load(); mv != lastMotionVersion) { lastMotionVersion = mv; o->setProperty ("md", motionData()); }
 
         // spettro del suono vero, per il crogiolo: 32 bande logaritmiche sugli ultimi 1024 campioni
         float buf[CrucibleProcessor::kScope];
@@ -98,6 +106,20 @@ public:
     void handle (const juce::var& msg)
     {
         const auto t = msg.getProperty ("t", "").toString();
+        if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }
+        if (t == "rate") { proc.rateCurrent ((bool) msg.getProperty ("like", false)); return; }
+        if (t == "mdata")
+        {
+            MotionData d; d.kind = (int) msg.getProperty ("kind", 0); d.n = (int) msg.getProperty ("n", 16);
+            auto fill = [&msg] (const char* key, float* dst, int count)
+            {
+                if (auto* arr = msg.getProperty (key, juce::var()).getArray())
+                    for (int i = 0; i < count && i < arr->size(); ++i) { const double x = (double) arr->getReference (i); dst[i] = std::isfinite (x) ? (float) x : 0.0f; }
+            };
+            fill ("steps", d.steps, 16); fill ("slide", d.slide, 16); fill ("pts", d.pts, 8);
+            proc.setMotionData ((int) msg.getProperty ("slot", 0), d);
+            return;
+        }
         const auto id = msg.getProperty ("id", "").toString();
         auto* r = id.isNotEmpty() ? proc.apvts.getParameter (id) : nullptr;
         if (r == nullptr) return;
@@ -114,6 +136,25 @@ public:
     }
 
 private:
+    juce::var motionData() const
+    {
+        juce::Array<juce::var> all;
+        for (int s = 0; s < 3; ++s)
+        {
+            const auto d = proc.getMotionData (s);
+            auto* o = new juce::DynamicObject();
+            juce::Array<juce::var> st, sl, pt;
+            for (float x : d.steps) st.add (x);
+            for (float x : d.slide) sl.add (x);
+            for (float x : d.pts) pt.add (x);
+            o->setProperty ("kind", d.kind); o->setProperty ("n", d.n);
+            o->setProperty ("steps", st); o->setProperty ("slide", sl); o->setProperty ("pts", pt);
+            all.add (juce::var (o));
+        }
+        return all;
+    }
+
+    int lastMotionVersion = 0, lastSeedDone = 0;
     CrucibleProcessor& proc;
     std::vector<juce::RangedAudioParameter*> params;
     std::vector<float> lastSent;

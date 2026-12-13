@@ -101,6 +101,19 @@ int main()
         printf ("     dopo la picchiata: %d cicli in 0.5 s (atteso 110)\n", zc);
         check (std::abs (zc - 110) <= 1, "MOTION muove il pitch della quantita giusta");
     }
+    // 4c. MPE: il bend di una nota non deve spostare le altre
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1; p.pressDest = kDestOff;
+        Engine e; e.setParams (p); e.prepare (48000.0);
+        e.noteOn (69, 1.0, 2); e.setPitchBend (0.25, 3);   // il canale 3 non ha note: nessun effetto
+        std::vector<float> L (48000), R (48000); e.render (L.data(), R.data(), 48000);
+        int zc = 0; for (size_t i = 24001; i < 48000; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++zc;
+        check (std::abs (zc - 220) <= 1, "MPE: il bend di un altro canale non tocca la nota");
+        e.setPitchBend (0.25, 2); e.render (L.data(), R.data(), 48000);   // +12 semitoni (48 x 0.25) sulla sua nota
+        zc = 0; for (size_t i = 24001; i < 48000; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++zc;
+        printf ("     nota con bend MPE: %d cicli in 0.5 s (atteso 440)\n", zc);
+        check (std::abs (zc - 440) <= 2, "MPE: il bend sul canale della nota la sposta di un'ottava");
+    }
     // 5. peso sulla CPU (informativo)
     {
         Params p; p.unison = 3; p.fA.type = kLadder; p.fB.type = kVox; p.fB.pos = kPost; p.waveA = kXY; p.xA = 0.5; p.yA = 0.4; p.core = 0.4; p.sus = 1;
