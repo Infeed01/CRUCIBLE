@@ -86,6 +86,8 @@ private:
 
     std::atomic<int> mdKind[3], mdN[3];
     std::atomic<float> mdSteps[3][16], mdSlide[3][16], mdPts[3][8];
+    std::atomic<int> mdNp[3];
+    std::atomic<float> mdPx[3][crucible::kMaxPoints], mdPy[3][crucible::kMaxPoints], mdPc[3][crucible::kMaxPoints];
 
     crucible::Params buildParams (const Values& v) const;
     Values currentValues() const;

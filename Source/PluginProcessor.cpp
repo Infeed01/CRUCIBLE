@@ -101,7 +101,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);
     f ("horde", "HORDE", NR (0.0f, 1.0f), 0.0f);
 
-    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap" };
+    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random" };
     const juce::StringArray rates { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
     for (int i = 1; i <= 3; ++i)
     {
@@ -223,6 +223,8 @@ CrucibleProcessor::CrucibleProcessor()
         mdKind[s].store (0); mdN[s].store (16);
         for (int k = 0; k < 16; ++k) { mdSteps[s][k].store ((float) (kEmo[k] / 6.0)); mdSlide[s][k].store ((float) kEmoSlide[k]); }
         for (int k = 0; k < 8; ++k) mdPts[s][k].store ((float) kGesture[k]);
+        mdNp[s].store (0);
+        for (int k = 0; k < crucible::kMaxPoints; ++k) { mdPx[s][k].store (0.0f); mdPy[s][k].store (0.0f); mdPc[s][k].store (0.0f); }
     }
     for (int i = 0; i < crucible::kNumFx; ++i) fxOrder[i].store (i);
     loadTaste();
@@ -262,6 +264,8 @@ crucible::Params CrucibleProcessor::buildParams (const Values& v) const
         md[i].kind = mdKind[i].load (std::memory_order_relaxed); md[i].n = mdN[i].load (std::memory_order_relaxed);
         for (int k = 0; k < 16; ++k) { md[i].steps[k] = mdSteps[i][k].load (std::memory_order_relaxed); md[i].slide[k] = mdSlide[i][k].load (std::memory_order_relaxed); }
         for (int k = 0; k < 8; ++k) md[i].pts[k] = mdPts[i][k].load (std::memory_order_relaxed);
+        md[i].np = mdNp[i].load (std::memory_order_relaxed);
+        for (int k = 0; k < crucible::kMaxPoints; ++k) { md[i].px[k] = mdPx[i][k].load (std::memory_order_relaxed); md[i].py[k] = mdPy[i][k].load (std::memory_order_relaxed); md[i].pc[k] = mdPc[i][k].load (std::memory_order_relaxed); }
     }
     return paramsFromValues (v.data(), md);
 }
@@ -359,7 +363,9 @@ juce::AudioProcessorEditor* CrucibleProcessor::createEditor()
 void CrucibleProcessor::setMotionData (int slot, const MotionData& d)
 {
     if (slot < 0 || slot > 2) return;
-    mdKind[slot].store (d.kind == 1 ? 1 : 0); mdN[slot].store (juce::jlimit (1, 16, d.n));
+    mdKind[slot].store (juce::jlimit (0, 2, d.kind)); mdN[slot].store (juce::jlimit (1, 16, d.n));
+    mdNp[slot].store (juce::jlimit (0, (int) crucible::kMaxPoints, d.np));
+    for (int k = 0; k < crucible::kMaxPoints; ++k) { mdPx[slot][k].store (juce::jlimit (0.0f, 1.0f, d.px[k])); mdPy[slot][k].store (juce::jlimit (-1.0f, 1.0f, d.py[k])); mdPc[slot][k].store (juce::jlimit (-1.0f, 1.0f, d.pc[k])); }
     for (int k = 0; k < 16; ++k) { mdSteps[slot][k].store (juce::jlimit (-1.0f, 1.0f, d.steps[k])); mdSlide[slot][k].store (juce::jlimit (0.0f, 1.0f, d.slide[k])); }
     for (int k = 0; k < 8; ++k) mdPts[slot][k].store (juce::jlimit (-1.0f, 1.0f, d.pts[k]));
 }
@@ -370,6 +376,8 @@ MotionData CrucibleProcessor::getMotionData (int slot) const
     d.kind = mdKind[slot].load(); d.n = mdN[slot].load();
     for (int k = 0; k < 16; ++k) { d.steps[k] = mdSteps[slot][k].load(); d.slide[k] = mdSlide[slot][k].load(); }
     for (int k = 0; k < 8; ++k) d.pts[k] = mdPts[slot][k].load();
+    d.np = mdNp[slot].load();
+    for (int k = 0; k < crucible::kMaxPoints; ++k) { d.px[k] = mdPx[slot][k].load(); d.py[k] = mdPy[slot][k].load(); d.pc[k] = mdPc[slot][k].load(); }
     return d;
 }
 
@@ -384,6 +392,8 @@ std::unique_ptr<juce::XmlElement> CrucibleProcessor::stateXml()
         for (float x : d.steps) txt << " " << x;
         for (float x : d.slide) txt << " " << x;
         for (float x : d.pts) txt << " " << x;
+        txt << " " << d.np;   // dal 0.6: punti liberi dopo i 42 valori vecchi
+        for (int k = 0; k < crucible::kMaxPoints; ++k) txt << " " << d.px[k] << " " << d.py[k] << " " << d.pc[k];
         state.setProperty ("motion" + juce::String (s + 1), txt, nullptr);
     }
     { juce::String o; for (int i = 0; i < crucible::kNumFx; ++i) o << fxOrder[i].load() << " "; state.setProperty ("fxOrder", o.trim(), nullptr); }
@@ -412,6 +422,11 @@ void CrucibleProcessor::restoreFromXml (const juce::XmlElement& xmlRef)
         MotionData d; d.kind = tok[0].getIntValue(); d.n = tok[1].getIntValue();
         for (int k = 0; k < 16; ++k) { d.steps[k] = tok[2 + k].getFloatValue(); d.slide[k] = tok[18 + k].getFloatValue(); }
         for (int k = 0; k < 8; ++k) d.pts[k] = tok[34 + k].getFloatValue();
+        if (tok.size() >= 43 + 3 * crucible::kMaxPoints)
+        {
+            d.np = tok[42].getIntValue();
+            for (int k = 0; k < crucible::kMaxPoints; ++k) { d.px[k] = tok[43 + 3 * k].getFloatValue(); d.py[k] = tok[44 + 3 * k].getFloatValue(); d.pc[k] = tok[45 + 3 * k].getFloatValue(); }
+        }
         setMotionData (s, d);
     }
     {

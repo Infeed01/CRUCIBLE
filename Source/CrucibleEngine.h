@@ -24,7 +24,9 @@ enum FiltType { kOff = 0, kLP12, kLadder, kBP, kHP, kNotch, kCombPlus, kCombMinu
 enum FiltPos { kPre = 0, kLoop, kPost };
 enum DistType { kTube = 0, kFold, kClip, kDiode, kRectify, kLoFi, kHarmonic, kBias, kMelt, kNumDistTypes };
 
-enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren };
+enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren, kMotionLfo, kMotionRandom, kMotionPoints };
+enum LfoShape { kLfoSine = 0, kLfoTriangle, kLfoSawUp, kLfoSawDown, kLfoSquare };
+constexpr int kMaxPoints = 32;
 enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kNumDests };
 
 // MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
@@ -45,7 +47,33 @@ struct Motion
     double steps[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     double slide[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     double pts[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    int lfo = kLfoSine;      // LFO: forma classica (SQUARE: SHAPE = larghezza dell'impulso)
+    bool smooth = false;     // RANDOM: false = sample & hold a gradini, true = random morbido
+    int np = 0;              // POINTS (editor stile Serum): punti x 0..1 crescenti, y -1..1, curvatura del tratto che parte dal punto -1..1
+    double px[kMaxPoints] = {}, py[kMaxPoints] = {}, pc[kMaxPoints] = {};
 };
+
+// valore di una curva a punti in u (0..1): curvatura esponenziale per tratto, come gli editor di LFO a punti
+inline double evalPoints (const Motion& mo, double u) noexcept
+{
+    const int n = mo.np;
+    if (n <= 0) return 0.0;
+    if (n == 1 || u <= mo.px[0]) return mo.py[0];
+    if (u >= mo.px[n - 1]) return mo.py[n - 1];
+    int i = 0; while (i < n - 2 && u >= mo.px[i + 1]) ++i;
+    const double dx = mo.px[i + 1] - mo.px[i];
+    if (dx <= 1e-9) return mo.py[i + 1];
+    double t = (u - mo.px[i]) / dx;
+    const double c = mo.pc[i];
+    if (std::abs (c) > 1e-4) { const double k = c * 10.0; t = (std::exp (k * t) - 1.0) / (std::exp (k) - 1.0); }
+    return mo.py[i] + (mo.py[i + 1] - mo.py[i]) * t;
+}
+// numero pseudo-casuale -1..1 da un intero (stesso valore per tutte le voci a parita di ingresso)
+inline double hashUnit (uint64_t x) noexcept
+{
+    x ^= x >> 33; x *= 0xff51afd7ed558ccdULL; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ULL; x ^= x >> 33;
+    return (double) (x >> 11) / 9007199254740992.0 * 2.0 - 1.0;
+}
 
 struct FilterParams
 {
@@ -294,7 +322,7 @@ struct Strand
     Rng noise;
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
-    int ch = 0; double press = 0, slide = 0, rnd = 0;
+    int ch = 0; double press = 0, slide = 0, rnd = 0; uint64_t noteId = 0;
     double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
@@ -365,7 +393,7 @@ public:
             if (u >= U) { s.active = false; continue; }
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
-            s.ch = channel & 31;
+            s.ch = channel & 31; s.noteId = counter;   // uguale per tutte le voci dell'unison della stessa nota
             if (u == 0) leadStrand = vi * kMaxUnison;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
@@ -500,6 +528,32 @@ private:
                 double u = tb / len; if (mo.loop) u -= ffloor (u); else u = std::min (u, 1.0);
                 const double x = u * 7; int a = (int) x; if (a > 6) a = 6; const double fr = x - a;
                 v = (mo.pts[a] + mo.variation * 0.25 * s.mvar[k][a]) * (1 - fr) + (mo.pts[a + 1] + mo.variation * 0.25 * s.mvar[k][a + 1]) * fr;
+            }
+            else if (mo.kind == kMotionLfo)
+            {
+                double u = tb / len; if (mo.loop) u -= ffloor (u); else u = std::min (u, 0.9999);
+                switch (mo.lfo)
+                {
+                    case kLfoSine:     v = std::sin (kTwoPi * u); break;
+                    case kLfoTriangle: v = u < 0.25 ? 4 * u : (u < 0.75 ? 2 - 4 * u : 4 * u - 4); break;
+                    case kLfoSawUp:    v = 2 * u - 1; break;
+                    case kLfoSawDown:  v = 1 - 2 * u; break;
+                    default:           v = u < clampd (0.05 + 0.9 * (1 - mo.shape), 0.05, 0.95) ? 1.0 : -1.0; break;
+                }
+            }
+            else if (mo.kind == kMotionRandom)
+            {
+                const double cyc = mo.loop ? tb / len : std::min (tb / len, 0.0);
+                const double c0 = ffloor (cyc), fr = cyc - c0;
+                const uint64_t base = (uint64_t) (k + 1) * 0x9E3779B97F4A7C15ULL + (mo.retrig ? s.noteId * 2654435761ULL : 0ULL);
+                const double a = hashUnit (base + (uint64_t) (int64_t) c0);
+                if (mo.smooth) { const double b = hashUnit (base + (uint64_t) (int64_t) c0 + 1), w = 0.5 - 0.5 * std::cos (kPi * fr); v = a + (b - a) * w; }
+                else v = a;
+            }
+            else if (mo.kind == kMotionPoints)
+            {
+                double u = tb / len; if (mo.loop) u -= ffloor (u); else u = std::min (u, 1.0);
+                v = evalPoints (mo, u);
             }
             else
             {

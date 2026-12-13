@@ -137,6 +137,24 @@ int main()
         printf ("     matrice: %d cicli in 0.25 s senza mod wheel (attesi 110), %d in 0.5 s a fondo corsa (attesi 440)\n", z0, z1);
         check (std::abs (z0 - 110) <= 1 && std::abs (z1 - 440) <= 2, "MATRICE: Mod Wheel sposta il pitch della quantita giusta");
     }
+    // 4e. LFO classico: Square sul pitch, +12 semitoni nella prima meta del ciclo e -12 nella seconda
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1;
+        p.motion[0].kind = kMotionLfo; p.motion[0].lfo = kLfoSquare; p.motion[0].shape = 0.5; p.motion[0].dest = kDestPitch; p.motion[0].depth = 0.5; p.motion[0].beats = 1.0;
+        Engine e; e.setParams (p); e.prepare (48000.0); e.setTempo (120.0); e.noteOn (69, 1.0);
+        std::vector<float> L (24000), R (24000); e.render (L.data(), R.data(), 24000);
+        int hi = 0, lo = 0; for (size_t i = 2401; i < 9600; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++hi;
+        for (size_t i = 14401; i < 21600; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++lo;
+        printf ("     LFO quadra: %d cicli nella prima meta (attesi 132), %d nella seconda (attesi 33)\n", hi, lo);
+        check (std::abs (hi - 132) <= 2 && std::abs (lo - 33) <= 2, "MOTION: LFO classico (quadra) giusto in altezza e tempo");
+    }
+    // 4f. curva a punti: tre punti, curvatura per tratto
+    {
+        Motion m; m.kind = kMotionPoints; m.np = 3; m.px[0] = 0; m.py[0] = -1; m.px[1] = 0.5; m.py[1] = 1; m.px[2] = 1; m.py[2] = -1;
+        const bool lin = std::abs (evalPoints (m, 0.25)) < 1e-9 && std::abs (evalPoints (m, 0.5) - 1) < 1e-9;
+        m.pc[0] = 0.6; const bool bent = evalPoints (m, 0.25) < -0.5;
+        check (lin && bent, "MOTION: curva a punti (lineare e con curvatura)");
+    }
     // 5. peso sulla CPU (informativo)
     {
         Params p; p.unison = 3; p.fA.type = kLadder; p.fB.type = kVox; p.fB.pos = kPost; p.waveA = kXY; p.xA = 0.5; p.yA = 0.4; p.core = 0.4; p.sus = 1;

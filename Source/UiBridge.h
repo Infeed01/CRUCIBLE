@@ -135,6 +135,7 @@ public:
                     for (int i = 0; i < count && i < arr->size(); ++i) { const double x = (double) arr->getReference (i); dst[i] = std::isfinite (x) ? (float) x : 0.0f; }
             };
             fill ("steps", d.steps, 16); fill ("slide", d.slide, 16); fill ("pts", d.pts, 8);
+            d.np = (int) msg.getProperty ("np", 0); fill ("px", d.px, crucible::kMaxPoints); fill ("py", d.py, crucible::kMaxPoints); fill ("pc", d.pc, crucible::kMaxPoints);
             proc.setMotionData ((int) msg.getProperty ("slot", 0), d);
             return;
         }
@@ -180,6 +181,9 @@ private:
             for (float x : d.pts) pt.add (x);
             o->setProperty ("kind", d.kind); o->setProperty ("n", d.n);
             o->setProperty ("steps", st); o->setProperty ("slide", sl); o->setProperty ("pts", pt);
+            juce::Array<juce::var> ax, ay, ac;
+            for (int k = 0; k < crucible::kMaxPoints; ++k) { ax.add (d.px[k]); ay.add (d.py[k]); ac.add (d.pc[k]); }
+            o->setProperty ("np", d.np); o->setProperty ("px", ax); o->setProperty ("py", ay); o->setProperty ("pc", ac);
             all.add (juce::var (o));
         }
         return all;

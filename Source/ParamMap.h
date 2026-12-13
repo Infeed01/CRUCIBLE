@@ -37,8 +37,10 @@ inline const char* const names[count] = { CRUCIBLE_PARAM_IDS(X) };
 
 struct MotionData
 {
-    int kind = 0, n = 16;                 // 0 scalini, 1 curva
+    int kind = 0, n = 16;                 // 0 scalini, 1 curva a 8 punti (vecchia), 2 punti liberi (editor stile Serum)
     float steps[16] = {}, slide[16] = {}, pts[8] = {};
+    int np = 0;                           // punti liberi: x 0..1 crescenti, y -1..1, curvatura -1..1
+    float px[crucible::kMaxPoints] = {}, py[crucible::kMaxPoints] = {}, pc[crucible::kMaxPoints] = {};
 };
 
 
@@ -99,8 +101,23 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
             case 3: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = -kUp[k]; break;
             case 4: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kGesture[k]; break;
             case 5: mo.kind = crucible::kMotionSiren; break;
+            case 8: case 9: case 10: case 11: case 12: mo.kind = crucible::kMotionLfo; mo.lfo = form - 8; break;   // Sine, Triangle, Saw Up, Saw Down, Square
+            case 13: mo.kind = crucible::kMotionRandom; mo.smooth = false; break;                                 // S&H
+            case 14: mo.kind = crucible::kMotionRandom; mo.smooth = true; break;                                  // Smooth Random
             case 7: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kZap[k]; break;
             default: // disegnato a mano
+                if (md[i].kind == 2 && md[i].np >= 2)
+                {
+                    mo.kind = crucible::kMotionPoints; mo.np = std::min (md[i].np, crucible::kMaxPoints);
+                    double last = 0.0;
+                    for (int k = 0; k < mo.np; ++k)
+                    {
+                        last = std::max (last, std::min (1.0, std::max (0.0, (double) md[i].px[k])));   // x sempre crescente
+                        mo.px[k] = last; mo.py[k] = std::max (-1.0, std::min (1.0, (double) md[i].py[k])); mo.pc[k] = std::max (-1.0, std::min (1.0, (double) md[i].pc[k]));
+                    }
+                    mo.px[0] = 0.0; mo.px[mo.np - 1] = 1.0;
+                    break;
+                }
                 mo.kind = md[i].kind == 1 ? crucible::kMotionCurve : crucible::kMotionSteps;
                 mo.nSteps = std::max (1, std::min (16, md[i].n));
                 for (int k = 0; k < 16; ++k) { mo.steps[k] = md[i].steps[k]; mo.slide[k] = md[i].slide[k]; }
