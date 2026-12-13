@@ -1,12 +1,12 @@
 // CRUCIBLE - sezione effetti globale (senza JUCE). Lavora alla frequenza dell'host, dopo le voci.
 // SQUASH (multibanda su e giu), SHIFT (frequency shifter), CHOP (gate a 16 scalini), ECHO e REVERB con DUCK,
-// WIDE, FREEZE, CLIP e KICK LOCK (duck a tempo su ogni quarto). Ordine libero; KICK LOCK sempre in fondo.
+// WIDE, RESONATOR (risonanze intonate sulla nota), CLIP e KICK LOCK (duck a tempo su ogni quarto). Ordine libero; KICK LOCK sempre in fondo.
 #pragma once
 #include "CrucibleEngine.h"
 
 namespace crucible
 {
-enum FxId { kFxSquash = 0, kFxShift, kFxChop, kFxEcho, kFxReverb, kFxWide, kFxFreeze, kFxClip, kNumFx };
+enum FxId { kFxSquash = 0, kFxShift, kFxChop, kFxEcho, kFxReverb, kFxWide, kFxResonator, kFxClip, kNumFx };
 
 struct FxParams
 {
@@ -18,7 +18,7 @@ struct FxParams
     bool ecOn = false; double ecBeats = 0.75, ecFeedback = 0.45, ecBurn = 0.2, ecTone = 0.6, ecMix = 0.3, ecDuck = 0, ecDuckRel = 0.3, ecLink = 0; bool ecPing = true;
     bool rvOn = false; int rvType = 5; double rvSize = 0.5, rvDecay = 0.5, rvPre = 0.02, rvTone = 0.6, rvLowCut = 200, rvMix = 0.3, rvDuck = 0, rvDuckRel = 0.3, rvLink = 0;
     bool wdOn = false; double wdAmt = 0.5, wdRate = 0.4, wdLink = 0;
-    bool frOn = false; double frLen = 0.25, frLevel = 0.8;
+    bool rsOn = false; double rsTune = 0, rsDecay = 0.5, rsBright = 0.5, rsMix = 0.4, rsLink = 0; int rsMat = 1; double rsHz = 110;   // rsHz: nota suonata (la passa il plugin)
     bool clOn = false; double clDrive = 6, clHard = 0.3, clLink = 0;
     bool klOn = false; double klDepth = 0.8, klRel = 0.15, klLows = 0;
 };
@@ -41,10 +41,9 @@ public:
         preMask = pn - 1; preW = 0;
         for (auto& b : wideBuf) b.assign (8192, 0.0f);
         wideW = 0;
-        int fn = 1; while (fn < (int) (1.2 * sr)) fn <<= 1;
-        for (auto& b : recBuf) b.assign ((size_t) fn, 0.0f);
-        recMask = fn - 1; recW = 0;
-        for (auto& b : loopBuf) b.assign ((size_t) (0.55 * sr) + 8, 0.0f);
+        int rn = 1; while (rn < (int) (sr / 25.0) + 8) rn <<= 1;
+        for (auto& ch : rsBuf) for (auto& b : ch) b.assign ((size_t) rn, 0.0f);
+        rsMask = rn - 1; rsW = 0;
         for (int c = 0; c < 2; ++c) { xl1[c].set (160, sr, false); xl2[c] = xl1[c]; xh1[c].set (160, sr, true); xh2[c] = xh1[c]; ml1[c].set (2500, sr, false); ml2[c] = ml1[c]; mh1[c].set (2500, sr, true); mh2[c] = mh1[c];
                                       klLp[c].set (200, sr, false); wideHp[c].set (180, sr, true); }
         reset();
@@ -56,14 +55,15 @@ public:
         for (auto& l : rvAp) std::fill (l.begin(), l.end(), 0.0f);
         for (auto& b : preBuf) std::fill (b.begin(), b.end(), 0.0f);
         for (auto& b : wideBuf) std::fill (b.begin(), b.end(), 0.0f);
-        for (auto& b : recBuf) std::fill (b.begin(), b.end(), 0.0f);
+        for (auto& ch : rsBuf) for (auto& b : ch) std::fill (b.begin(), b.end(), 0.0f);
         for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); klLp[c].reset(); wideHp[c].reset(); rvHp[c] = 0; ecLp[c] = ecHp[c] = 0; }
         for (auto& e : sqEnv) e = 1e-3;
         sqIn = sqOut = 1e-4; sqMake = 1;
         std::memset (hil, 0, sizeof (hil)); hilDelay[0] = hilDelay[1] = 0; shPhase = 0;
         chopGain = 1; ecDuckEnv = rvDuckEnv = 0; widePh = 0;
         for (auto& d : rvLp) d = 0;
-        frGain = 0; frPos = 0; frLenS = 0; frWasOn = false; beats = 0;
+        for (auto& ch : rsLp) for (auto& v : ch) v = 0;
+        rsHzS = 0; rsGain = 0; beats = 0;
     }
     void setParams (const FxParams& np) noexcept { p = np; }
     // se l'host suona passa la posizione in battiti dell'inizio del blocco, altrimenti un numero negativo
@@ -83,7 +83,7 @@ public:
                     case kFxEcho:   if (p.ecOn) echo (l, r); break;
                     case kFxReverb: if (p.rvOn) reverb (l, r); break;
                     case kFxWide:   if (p.wdOn) wide (l, r); break;
-                    case kFxFreeze: freeze (l, r); break;
+                    case kFxResonator: resonator (l, r); break;
                     case kFxClip:   if (p.clOn) clip (l, r); break;
                     default: break;
                 }
@@ -279,30 +279,40 @@ private:
         l += a * 0.7 * (d1 - 0.5 * d2); r += a * 0.7 * (d2 - 0.5 * d1);
     }
 
-    // ---- FREEZE: cattura l'ultimo istante e lo tiene sospeso sotto il suono
-    std::vector<float> recBuf[2], loopBuf[2]; int recMask = 0, recW = 0, frPos = 0, frLenS = 0; double frGain = 0; bool frWasOn = false;
-    void freeze (double& l, double& r) noexcept
+    // ---- RESONATOR: 4 risonatori a pettine per canale accordati sulla nota suonata; il materiale sceglie i rapporti
+    //      (armonico, metallo, campana, tubo), DECAY la coda, BRIGHT lo smorzamento, MIX quanto se ne sente
+    std::vector<float> rsBuf[2][4]; int rsMask = 0, rsW = 0; double rsLp[2][4] = {}, rsHzS = 0, rsGain = 0;
+    void resonator (double& l, double& r) noexcept
     {
-        recBuf[0][(size_t) recW] = (float) l; recBuf[1][(size_t) recW] = (float) r; recW = (recW + 1) & recMask;
-        if (p.frOn && ! frWasOn)
-        {
-            frLenS = (int) (clampd (p.frLen, 0.04, 0.5) * sr); const int xf = frLenS / 4, start = recW - frLenS - xf;
-            for (int c = 0; c < 2; ++c)
-                for (int i = 0; i < frLenS; ++i)
-                {
-                    double s = recBuf[c][(size_t) ((start + xf + i) & recMask)];
-                    if (i >= frLenS - xf) { const double a = (double) (i - (frLenS - xf)) / xf; s = s * (1 - a) + recBuf[c][(size_t) ((start + i - (frLenS - xf)) & recMask)] * a; }
-                    loopBuf[c][(size_t) i] = (float) s;
-                }
-            frPos = 0;
-        }
-        frWasOn = p.frOn;
-        frGain += ((p.frOn ? 1.0 : 0.0) - frGain) * (1 - std::exp (-1.0 / (0.03 * sr)));
-        if (frGain > 1e-4 && frLenS > 0)
-        {
-            l += loopBuf[0][(size_t) frPos] * frGain * p.frLevel; r += loopBuf[1][(size_t) frPos] * frGain * p.frLevel;
-            if (++frPos >= frLenS) frPos = 0;
-        }
+        rsGain += ((p.rsOn ? 1.0 : 0.0) - rsGain) * (1 - std::exp (-1.0 / (0.02 * sr)));
+        if (rsGain < 1e-5 && ! p.rsOn) return;
+        static const double R[4][4] = { { 1, 2, 3, 4 }, { 1, 2.32, 4.25, 6.63 }, { 1, 2.76, 5.40, 8.93 }, { 1, 3, 5, 7 } };
+        static const double G[4] = { 1.0, 0.7, 0.5, 0.35 };
+        const double target = clampd (p.rsHz * std::pow (2.0, p.rsTune / 12.0), 25.0, 4000.0);
+        if (rsHzS <= 0) rsHzS = target;
+        rsHzS += (target - rsHzS) * (1 - std::exp (-1.0 / (0.01 * sr)));          // cambio di nota senza scatti
+        const int m = std::max (0, std::min (3, p.rsMat));
+        const double tail = 0.05 + 2.5 * p.rsDecay * p.rsDecay, damp = 0.12 + 0.85 * p.rsBright;
+        const double mix = amt (p.rsMix, p.rsLink) * rsGain;
+        double x[2] = { l, r }, wet[2] = { 0, 0 };
+        for (int c = 0; c < 2; ++c)
+            for (int k = 0; k < 4; ++k)
+            {
+                const double fr = rsHzS * R[m][k] * (c ? 1.004 : 1.0);
+                if (fr > sr * 0.3) continue;
+                const double d = std::min ((double) rsMask - 2, sr / fr), fb = std::pow (0.001, 1.0 / (fr * tail));
+                double rp = rsW - d; if (rp < 0) rp += rsMask + 1;
+                const int i0 = (int) rp; const double f = rp - i0;
+                const double y = rsBuf[c][k][(size_t) (i0 & rsMask)] * (1 - f) + rsBuf[c][k][(size_t) ((i0 + 1) & rsMask)] * f;
+                rsLp[c][k] += (y - rsLp[c][k]) * damp;
+                rsBuf[c][k][(size_t) rsW] = (float) (x[c] * (1 - fb) * 2.5 + rsLp[c][k] * fb);
+                wet[c] += G[k] * y;
+            }
+        rsW = (rsW + 1) & rsMask;
+        static const double MG[4] = { 0.7, 1.0, 1.0, 1.0 };                   // volume pareggiato tra materiali, code lunghe scure e corte chiare
+        const double lev = 0.5 * MG[m] / std::max (0.3, 1.0 - 0.9 * p.rsDecay * p.rsDecay * (1.0 - p.rsBright));
+        for (int c = 0; c < 2; ++c) wet[c] = fastTanh (wet[c] * lev * 1.2) / 1.2;
+        l = (1 - mix) * l + mix * wet[0]; r = (1 - mix) * r + mix * wet[1];
     }
 
     // ---- CLIP: clipper finale, da morbido a duro

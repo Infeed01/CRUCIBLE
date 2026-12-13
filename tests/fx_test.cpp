@@ -40,11 +40,16 @@ int main()
     { Fx fx; fx.prepare (sr); FxParams p; p.sqOn = true; p.sqAmt = 1; fx.setParams (p);
       Sig s = burst (96000, 96000); for (size_t i = 48000; i < 96000; ++i) { s.L[i] *= 0.05f; s.R[i] *= 0.05f; } run (fx, s);
       const double loud = rms (s.L, 30000, 47000), quiet = rms (s.L, 80000, 95000); printf ("     SQUASH: parte forte %.3f, parte piano (-26 dB in ingresso) %.3f\n", loud, quiet); check (quiet > loud * 0.12, "SQUASH tira su le parti piano"); }
-    { Fx fx; fx.prepare (sr); FxParams p; p.frOn = false; fx.setParams (p); auto s = burst (96000, 30000); Sig a = s;
-      a.L.resize (24000); a.R.resize (24000); run (fx, a); p.frOn = true; fx.setParams (p); Sig b; b.L.assign (s.L.begin() + 24000, s.L.end()); b.R = b.L; run (fx, b);
-      const double held = rms (b.L, 40000, 70000); printf ("     FREEZE: suono tenuto dopo la fine della nota %.3f\n", held); check (held > 0.1, "FREEZE tiene il suono sospeso"); }
+    { // RESONATOR: un rumore breve deve diventare un suono intonato sulla nota (picchi sui multipli di 220 Hz) con una coda che si spegne
+      Fx fx; fx.prepare (sr); FxParams p; p.rsOn = true; p.rsMat = 0; p.rsHz = 220; p.rsDecay = 0.8; p.rsBright = 0.8; p.rsMix = 1; fx.setParams (p);
+      Sig a; a.L.assign (144000, 0.0f); uint32_t s = 7; for (int i = 0; i < 2400; ++i) { s = s * 1664525u + 1013904223u; a.L[(size_t) i] = ((s >> 8) / 16777216.0f - 0.5f); } a.R = a.L; run (fx, a);
+      double best = 0; int bestF = 0; for (int f = 100; f <= 1000; f += 2) { double re = 0, im = 0; for (int i = 4800; i < 28800; ++i) { re += a.L[(size_t) i] * std::cos (6.283185307 * f * i / sr); im += a.L[(size_t) i] * std::sin (6.283185307 * f * i / sr); } const double m = re * re + im * im; if (m > best) { best = m; bestF = f; } }
+      double pk = 0; for (auto v : a.L) pk = std::max (pk, (double) std::abs (v));
+      const double t1 = rms (a.L, 24000, 36000), t2 = rms (a.L, 96000, 108000), harm = std::abs (bestF / 220.0 - std::round (bestF / 220.0));
+      printf ("     RESONATOR: picco a %d Hz (multiplo di 220), coda a 0.5 s %.4f, a 2 s %.4f, picco %.2f\n", bestF, t1, t2, pk);
+      check (harm < 0.03 && t1 > 2e-4 && t2 < t1 * 0.1 && pk < 1.5, "RESONATOR intonato sulla nota, con coda che si spegne, sotto controllo"); }
     { // tutto acceso insieme, parametri estremi: niente valori non validi
-      Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = p.klOn = true; p.frOn = true; p.ecFeedback = 0.95; p.ecBurn = 1; p.rvDecay = 1; p.rvSize = 1; p.clDrive = 24; p.heat = 1; p.sqLink = p.ecLink = p.rvLink = 1;
+      Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = p.klOn = true; p.rsOn = true; p.ecFeedback = 0.95; p.ecBurn = 1; p.rvDecay = 1; p.rvSize = 1; p.clDrive = 24; p.heat = 1; p.sqLink = p.ecLink = p.rvLink = 1;
       fx.setParams (p); auto s = burst (48000 * 6, 48000 * 6, 80.0); run (fx, s, 0.0); bool fin = true; double pk = 0; for (auto x : s.L) { if (! std::isfinite (x)) fin = false; pk = std::max (pk, (double) std::abs (x)); }
       printf ("     tutto acceso al massimo: picco %.2f\n", pk); check (fin && pk <= 1.0, "catena completa stabile e chiusa dal CLIP"); }
     { Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = p.klOn = true; fx.setParams (p); Sig s = burst (48000 * 4, 48000 * 4);

@@ -144,7 +144,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("rvPre", "Reverb Pre-delay", NR (0.0f, 0.2f), 0.02f); f ("rvTone", "Reverb Tone", unit, 0.6f); f ("rvLowCut", "Reverb Low Cut", logRange (20.0f, 1000.0f, 200.0f), 200.0f); f ("rvMix", "Reverb Mix", unit, 0.3f);
     f ("rvDuck", "Reverb Duck", unit, 0.0f); f ("rvDuckRel", "Reverb Duck Release", logRange (0.03f, 1.5f, 0.3f), 0.3f); f ("rvLink", "Reverb Heat Link", unit, 0.0f);
     b ("wdOn", "Wide On", false); f ("wdAmt", "Wide Amount", unit, 0.5f); f ("wdRate", "Wide Rate", unit, 0.4f); f ("wdLink", "Wide Heat Link", unit, 0.0f);
-    b ("frOn", "Freeze Hold", false); f ("frLen", "Freeze Length", NR (0.04f, 0.5f), 0.25f); f ("frLevel", "Freeze Level", unit, 0.8f);
+    b ("rsOn", "Resonator On", false); f ("rsTune", "Resonator Tune", NR (-24.0f, 24.0f), 0.0f); c ("rsMat", "Resonator Material", juce::StringArray { "Harmonic", "Metal", "Bell", "Tube" }, 1);
+    f ("rsDecay", "Resonator Decay", unit, 0.5f); f ("rsBright", "Resonator Bright", unit, 0.5f); f ("rsMix", "Resonator Mix", unit, 0.4f); f ("rsLink", "Resonator HEAT Link", unit, 0.0f);
     b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
     b ("klOn", "Kick Lock On", false); f ("klDepth", "Kick Lock Depth", unit, 0.8f); f ("klRel", "Kick Lock Release", logRange (0.03f, 0.6f, 0.15f), 0.15f); f ("klLows", "Kick Lock Lows Only", unit, 0.0f);
     c ("quality", "Quality", juce::StringArray { "Eco", "High" }, 1);   // Eco: meta sovracampionamento, circa meta CPU; in export si usa sempre High
@@ -341,7 +342,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     midi.clear();
     auto fxp = buildFx (vals); fxp.bpm = currentBpm.load (std::memory_order_relaxed);
     fxp.ecMix = juce::jlimit (0.0, 1.0, fxp.ecMix + engine.fxMod (0)); fxp.rvMix = juce::jlimit (0.0, 1.0, fxp.rvMix + engine.fxMod (1));
-    fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3);
+    fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3); fxp.rsHz = engine.leadHz();
     fx.setParams (fxp);
     fx.process (L, R, n, hostBeats);
     int w = scopePos.load (std::memory_order_relaxed);

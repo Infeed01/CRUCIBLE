@@ -393,7 +393,8 @@ public:
             if (u >= U) { s.active = false; continue; }
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
-            s.ch = channel & 31; s.noteId = counter;   // uguale per tutte le voci dell'unison della stessa nota
+            s.ch = channel & 31; s.noteId = counter;
+            if (u == 0) { auto& vp = vpost[vi]; for (int c = 0; c < 2; ++c) { vp.ch1[c].reset(); vp.ch2[c].reset(); vp.cl1[c].reset(); vp.cl2[c].reset(); vp.sh1[c].set (110.0, fs, true); vp.sh2[c] = vp.sh1[c]; vp.sh1[c].reset(); vp.sh2[c].reset(); } }   // uguale per tutte le voci dell'unison della stessa nota
             if (u == 0) leadStrand = vi * kMaxUnison;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
@@ -411,6 +412,12 @@ public:
     void allNotesOff() noexcept { for (int n = 0; n < 128; ++n) noteOff (n); }
     // movimento dei MOTION destinato agli effetti (che sono globali): si prende dalla nota piu recente
     double fxMod (int k) const noexcept { return fxModOut[k & 3]; }
+    // frequenza della nota piu recente (per il RESONATOR); resta l'ultima quando non suona niente
+    double leadHz() noexcept
+    {
+        if (leadStrand >= 0 && strands[(size_t) leadStrand].active) lastLeadHz = 440.0 * std::pow (2.0, (strands[(size_t) leadStrand].note - 69.0) / 12.0);
+        return lastLeadHz;
+    }
     int activeVoices() const noexcept { int c = 0; for (int i = 0; i < kMaxVoices; ++i) if (voiceSounding (i)) ++c; return c; }
 
     // scrive n campioni stereo alla frequenza dell'host
@@ -425,9 +432,10 @@ public:
             int pos = 0;
             while (pos < osn)
             {
-                if (ctlCount <= 0) { smooth(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
+                if (ctlCount <= 0) { smooth(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); blockCoefs(); ctlCount = kCtl; }
                 const int run = std::min (ctlCount, osn - pos);
-                for (auto& s : strands) if (s.active) runStrand (s, bufL.data() + pos, bufR.data() + pos, run);
+                if ((sm.core > 0 || sm.sub > 0) && sm.horde < 1e-6) for (int v = 0; v < kMaxVoices; ++v) runVoicePost (v, bufL.data() + pos, bufR.data() + pos, run);
+                else for (auto& s : strands) if (s.active) runStrand<false> (s, bufL.data() + pos, bufR.data() + pos, run);
                 pos += run; ctlCount -= run;
             }
             for (int i = 0; i < chunk; ++i)
@@ -450,7 +458,7 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
-    double fxModOut[4] = { 0, 0, 0, 0 }; int leadStrand = -1;
+    double fxModOut[4] = { 0, 0, 0, 0 }, lastLeadHz = 110.0; int leadStrand = -1;
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {}, modWheel = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
@@ -606,9 +614,57 @@ private:
             s.ch1.set (cf, fs, true);  s.ch2.b0 = s.ch1.b0; s.ch2.b1 = s.ch1.b1; s.ch2.b2 = s.ch1.b2; s.ch2.a1 = s.ch1.a1; s.ch2.a2 = s.ch1.a2;
         }
     }
+    // ---- CORE e SUB per nota (una volta per nota invece che per ogni copia dell'unison)
+    struct VoicePost { Biquad ch1[2], ch2[2], cl1[2], cl2[2], sh1[2], sh2[2]; };
+    VoicePost vpost[kMaxVoices];
+    std::vector<double> vA[2], vC[2], vS[2], vE;
+    void runVoicePost (int v, double* L, double* R, int n) noexcept
+    {
+        double fsum = 0; int na = 0;
+        for (int u = 0; u < kMaxUnison; ++u) { const auto& s = strands[(size_t) (v * kMaxUnison + u)]; if (s.active) { fsum += s.freq; ++na; } }
+        if (na == 0) return;
+        if ((int) vE.size() < n) { for (int c = 0; c < 2; ++c) { vA[c].resize ((size_t) n); vC[c].resize ((size_t) n); vS[c].resize ((size_t) n); } vE.resize ((size_t) n); }
+        for (int c = 0; c < 2; ++c) { std::fill (vA[c].begin(), vA[c].begin() + n, 0.0); std::fill (vC[c].begin(), vC[c].begin() + n, 0.0); std::fill (vS[c].begin(), vS[c].begin() + n, 0.0); }
+        std::fill (vE.begin(), vE.begin() + n, 0.0);
+        bool first = true;
+        for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (v * kMaxUnison + u)]; if (s.active) { runStrand<true> (s, L, R, n, first); first = false; } }
+        auto& vp = vpost[v];
+        if (sm.core > 0)
+        {
+            const double cf = std::min (fsum / na * 3.0, fs * 0.2);
+            for (int c = 0; c < 2; ++c)
+            {
+                vp.cl1[c].set (cf, fs, false); vp.cl2[c].b0 = vp.cl1[c].b0; vp.cl2[c].b1 = vp.cl1[c].b1; vp.cl2[c].b2 = vp.cl1[c].b2; vp.cl2[c].a1 = vp.cl1[c].a1; vp.cl2[c].a2 = vp.cl1[c].a2;
+                vp.ch1[c].set (cf, fs, true);  vp.ch2[c].b0 = vp.ch1[c].b0; vp.ch2[c].b1 = vp.ch1[c].b1; vp.ch2[c].b2 = vp.ch1[c].b2; vp.ch2[c].a1 = vp.ch1[c].a1; vp.ch2[c].a2 = vp.ch1[c].a2;
+            }
+        }
+        for (int c = 0; c < 2; ++c)
+        {
+            double* out = c ? R : L;
+            for (int i = 0; i < n; ++i)
+            {
+                double x = vA[c][(size_t) i];
+                if (sm.core > 0) x = (1 - sm.core) * x + sm.core * (vp.ch2[c].tick (vp.ch1[c].tick (x)) + vp.cl2[c].tick (vp.cl1[c].tick (vC[c][(size_t) i])));
+                if (sm.sub > 0) x = vp.sh2[c].tick (vp.sh1[c].tick (x)) + sm.sub * vS[c][(size_t) i];
+                out[i] += x * vE[(size_t) i];
+            }
+        }
+    }
+
+    // valori che dipendono solo dai parametri (non dalla voce): una volta per blocco invece che per ogni voce
+    struct BlockCoefs { double aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3]; } bc {};
+    void blockCoefs() noexcept
+    {
+        bc.aInc = 1.0 / (std::max (1e-4, sm.att) * fs); bc.dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)); bc.rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
+        bc.kBP = std::exp (-1.0 / (0.008 * fs)); bc.kBM = std::exp (-1.0 / (0.012 * fs)); bc.kBN = std::exp (-1.0 / (0.006 * fs));
+        bc.kIdx = sm.fmDecay > 1e-4 ? std::exp (-1.0 / (sm.fmDecay * fs)) : 1.0;
+        bc.kFA = std::exp (-1.0 / (std::max (1e-3, sm.fA.decay) * fs)); bc.kFB = std::exp (-1.0 / (std::max (1e-3, sm.fB.decay) * fs));
+        bc.g1 = 1 - std::exp (-1.0 / (0.026 * fs)); bc.g2 = 1 - std::exp (-1.0 / (0.0087 * fs)); bc.dcR = 1 - kTwoPi * 15.0 / fs;
+        for (int p = 0; p < 3; ++p) { bc.fa[p] = sm.fA.type != kOff && sm.fA.pos == p; bc.fb[p] = sm.fB.type != kOff && sm.fB.pos == p; }
+    }
     inline double stage (Strand& s, int pos, double x, double modB) noexcept
     {
-        const bool a = sm.fA.type != kOff && sm.fA.pos == pos, b = sm.fB.type != kOff && sm.fB.pos == pos;
+        const bool a = bc.fa[pos], b = bc.fb[pos];
         if (! a && ! b) return x;
         if (a && sm.fA.fm > 1e-4) filtCoef (s.cA, sm.fA.type, s.fcA * std::exp (0.693147 * sm.fA.fm * modB), fs, sm.fA.res);
         if (b && sm.fB.fm > 1e-4) filtCoef (s.cB, sm.fB.type, s.fcB * std::exp (0.693147 * sm.fB.fm * modB), fs, sm.fB.res);
@@ -619,17 +675,13 @@ private:
         if (b) x += sm.fB.mix * (filtTick (s.fsB, s.cB, sm.fB.type, x, sm.fB.res, sm.fB.drive) - x);
         return x;
     }
-    void runStrand (Strand& s, double* L, double* R, int n) noexcept
+    template <bool VP> void runStrand (Strand& s, double* L, double* R, int n, bool firstOfVoice = false) noexcept
     {
         const double heat = clampd (sm.heat + s.mod[kDestHeat], 0.0, 1.0), hc = std::pow (heat, 1.6), h2 = hc * hc;
         const double fbs = 0.2 + hc, fd = std::max (0.0, sm.forgeDrive + 3 * s.mod[kDestForgeDrive]) * (0.4 + 3.0 * h2), hd = std::max (0.0, sm.drive + 3 * s.mod[kDestDrive]) * (0.5 + 2.0 * hc);
         const double xA = clampd (sm.xA + s.mod[kDestXA], 0.0, 1.0), yA = clampd (sm.yA + s.mod[kDestYA], 0.0, 1.0), xB = clampd (sm.xB + s.mod[kDestXB], 0.0, 1.0), yB = clampd (sm.yB + s.mod[kDestYB], 0.0, 1.0);
         const double fmBA = std::max (0.0, sm.fmBA + 3 * s.mod[kDestFmBA]), levelB = clampd (sm.levelB + s.mod[kDestLevelB], 0.0, 1.0);
-        const double aInc = 1.0 / (std::max (1e-4, sm.att) * fs), dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)), rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
-        const double kBP = std::exp (-1.0 / (0.008 * fs)), kBM = std::exp (-1.0 / (0.012 * fs)), kBN = std::exp (-1.0 / (0.006 * fs));
-        const double kIdx = sm.fmDecay > 1e-4 ? std::exp (-1.0 / (sm.fmDecay * fs)) : 1.0;
-        const double kFA = std::exp (-1.0 / (std::max (1e-3, sm.fA.decay) * fs)), kFB = std::exp (-1.0 / (std::max (1e-3, sm.fB.decay) * fs));
-        const double g1 = 1 - std::exp (-1.0 / (0.026 * fs)), g2 = 1 - std::exp (-1.0 / (0.0087 * fs)), dcR = 1 - kTwoPi * 15.0 / fs;
+        const double aInc = bc.aInc, dCo = bc.dCo, rCo = bc.rCo, kBP = bc.kBP, kBM = bc.kBM, kBN = bc.kBN, kIdx = bc.kIdx, kFA = bc.kFA, kFB = bc.kFB, g1 = bc.g1, g2 = bc.g2, dcR = bc.dcR;
         const double sendA = sm.forgeSend, sendB = sm.forgeSend * 0.4;
         const bool useForge = sm.forgeSend > 1e-4 && (sm.forgeLevel > 1e-4 || sm.forgeToA > 1e-4);
         for (int i = 0; i < n; ++i)
@@ -664,17 +716,29 @@ private:
             s.ag += (s.agT - s.ag) * g2; D *= s.ag;
             s.dcy = D - s.dcx + dcR * s.dcy; s.dcx = D; D = s.dcy;
             double out = stage (s, kPost, D, yn[1]);
-            if (sm.core > 0)
-            {
-                const double halo = s.ch2.tick (s.ch1.tick (out));
-                const double cs = 0.75 * (fastSinTurn (s.pc) + 0.35 * fastSinTurn (2 * s.pc) + 0.12 * fastSinTurn (3 * s.pc));
-                out = (1 - sm.core) * out + sm.core * (halo + s.cl2.tick (s.cl1.tick (cs)));
+            if constexpr (VP)
+            {   // CORE e SUB sono filtri lineari uguali per tutte le copie dell'unison: si sommano le copie e si filtra una volta per nota
+                // (sin 2x e sin 3x di CORE dalle identita trigonometriche: due seni invece di tre)
+                const double w = s.vel * 0.4;
+                vA[0][(size_t) i] += out * w * s.gl; vA[1][(size_t) i] += out * w * s.gr;
+                if (sm.core > 0) { const double s1 = fastSinTurn (s.pc), c1 = fastSinTurn (s.pc + 0.25), cs = 0.75 * (s1 + 0.35 * 2 * s1 * c1 + 0.12 * s1 * (3 - 4 * s1 * s1)) * w; vC[0][(size_t) i] += cs * s.gl; vC[1][(size_t) i] += cs * s.gr; }
+                if (sm.sub > 0) { const double sn = fastSinTurn (s.pc) * w; vS[0][(size_t) i] += sn * s.gl; vS[1][(size_t) i] += sn * s.gr; }
+                if (firstOfVoice) vE[(size_t) i] = s.env;
             }
-            if (sm.sub > 0) { out = s.sh2.tick (s.sh1.tick (out)); out += sm.sub * fastSinTurn (s.pc); }
-            const double v = out * s.env * s.vel * 0.4;
-            L[i] += v * s.gl; R[i] += v * s.gr;
-            for (int j = 0; j < 4; ++j) { s.ph[j] += s.inc[j]; s.ph[j] -= ffloor (s.ph[j]); }
-            s.pc += s.incC; s.pc -= ffloor (s.pc);
+            else
+            {
+                if (sm.core > 0)
+                {
+                    const double halo = s.ch2.tick (s.ch1.tick (out));
+                    const double cs = 0.75 * (fastSinTurn (s.pc) + 0.35 * fastSinTurn (2 * s.pc) + 0.12 * fastSinTurn (3 * s.pc));
+                    out = (1 - sm.core) * out + sm.core * (halo + s.cl2.tick (s.cl1.tick (cs)));
+                }
+                if (sm.sub > 0) { out = s.sh2.tick (s.sh1.tick (out)); out += sm.sub * fastSinTurn (s.pc); }
+                const double v = out * s.env * s.vel * 0.4;
+                L[i] += v * s.gl; R[i] += v * s.gr;
+            }
+            for (int j = 0; j < 4; ++j) { s.ph[j] += s.inc[j]; while (s.ph[j] >= 1.0) s.ph[j] -= 1.0; }   // fasi sempre >= 0: identico a togliere floor()
+            s.pc += s.incC; while (s.pc >= 1.0) s.pc -= 1.0;
             s.eBiteP *= kBP; s.eBiteM *= kBM; s.eBiteN *= kBN; s.eIdx *= kIdx; s.eFA *= kFA; s.eFB *= kFB;
         }
     }
