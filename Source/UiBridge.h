@@ -49,6 +49,7 @@ public:
         o->setProperty ("params", list);
         o->setProperty ("version", JucePlugin_VersionString);
         o->setProperty ("md", motionData());
+        o->setProperty ("fxo", fxOrder()); lastFxVersion = proc.fxVersion.load();
         lastMotionVersion = proc.motionVersion.load();
         lastSeedDone = proc.seedDone.load();
         return juce::var (o);
@@ -77,6 +78,7 @@ public:
         o->setProperty ("likes", proc.tasteLikes.load());
         o->setProperty ("dislikes", proc.tasteDislikes.load());
         if (const int sd = proc.seedDone.load(); sd != lastSeedDone) { lastSeedDone = sd; o->setProperty ("seedDone", true); }
+        if (const int fv = proc.fxVersion.load(); fv != lastFxVersion) { lastFxVersion = fv; o->setProperty ("fxo", fxOrder()); }
         if (const int mv = proc.motionVersion.load(); mv != lastMotionVersion) { lastMotionVersion = mv; o->setProperty ("md", motionData()); }
 
         // spettro del suono vero, per il crogiolo: 32 bande logaritmiche sugli ultimi 1024 campioni
@@ -108,6 +110,14 @@ public:
         const auto t = msg.getProperty ("t", "").toString();
         if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }
         if (t == "rate") { proc.rateCurrent ((bool) msg.getProperty ("like", false)); return; }
+        if (t == "fxorder")
+        {
+            int o[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) o[i] = -1;
+            if (auto* arr = msg.getProperty ("order", juce::var()).getArray())
+                for (int i = 0; i < crucible::kNumFx && i < arr->size(); ++i) o[i] = (int) arr->getReference (i);
+            proc.setFxOrder (o);
+            return;
+        }
         if (t == "mdata")
         {
             MotionData d; d.kind = (int) msg.getProperty ("kind", 0); d.n = (int) msg.getProperty ("n", 16);
@@ -154,7 +164,14 @@ private:
         return all;
     }
 
-    int lastMotionVersion = 0, lastSeedDone = 0;
+    juce::var fxOrder() const
+    {
+        int o[crucible::kNumFx]; proc.getFxOrder (o);
+        juce::Array<juce::var> a; for (int v : o) a.add (v);
+        return a;
+    }
+
+    int lastMotionVersion = 0, lastSeedDone = 0, lastFxVersion = 0;
     CrucibleProcessor& proc;
     std::vector<juce::RangedAudioParameter*> params;
     std::vector<float> lastSent;

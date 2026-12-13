@@ -68,8 +68,11 @@ jobs:
           set +e
           /tmp/et > dist/test-motore.txt 2>&1; A=$?
           cat dist/test-motore.txt
-          echo "MOTORE=$A" | tee dist/test-summary.txt
-          if [ "$A" != "0" ]; then touch dist/TESTS_FAILED.txt; fi
+          clang++ -std=c++17 -O2 -o /tmp/fxt tests/fx_test.cpp
+          /tmp/fxt > dist/test-effetti.txt 2>&1; F=$?
+          cat dist/test-effetti.txt
+          echo "MOTORE=$A EFFETTI=$F" | tee dist/test-summary.txt
+          if [ "$A" != "0" ] || [ "$F" != "0" ]; then touch dist/TESTS_FAILED.txt; fi
 
       - name: "Configura (Universal, Apple Silicon + Intel)"
         run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0

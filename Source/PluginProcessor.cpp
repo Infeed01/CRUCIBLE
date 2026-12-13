@@ -132,6 +132,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("pressAmt", "Pressure Amount", NR (-1.0f, 1.0f), 0.5f);
     c ("slideDest", "Slide Dest", dests, 5);
     f ("slideAmt", "Slide Amount", NR (-1.0f, 1.0f), 0.5f);
+
+    // ---- effetti
+    const NR unit (0.0f, 1.0f);
+    b ("sqOn", "Squash On", false); f ("sqAmt", "Squash Amount", unit, 0.5f); f ("sqSpeed", "Squash Speed", unit, 0.5f); f ("sqBright", "Squash Bright", NR (-1.0f, 1.0f), 0.0f); f ("sqLink", "Squash Heat Link", unit, 0.0f);
+    b ("shOn", "Shift On", false); f ("shHz", "Shift Hz", NR (-1000.0f, 1000.0f, 0.0f, 0.4f, true), 50.0f); f ("shMix", "Shift Mix", unit, 1.0f); b ("shSpread", "Shift Stereo", false); f ("shLink", "Shift Heat Link", unit, 0.0f);
+    b ("chOn", "Chop On", false); l.add (std::make_unique<API> (juce::ParameterID { "chPattern", 1 }, "Chop Pattern", 0, 65535, 0xB6DB)); f ("chDepth", "Chop Depth", unit, 1.0f); f ("chSmooth", "Chop Smooth", unit, 0.2f);
+    c ("chRate", "Chop Rate", juce::StringArray { "1/32", "1/16", "1/8", "1/4" }, 1); f ("chLink", "Chop Heat Link", unit, 0.0f);
+    b ("ecOn", "Echo On", false); c ("ecRate", "Echo Time", juce::StringArray { "1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2" }, 2); f ("ecFeedback", "Echo Feedback", NR (0.0f, 0.95f), 0.45f);
+    f ("ecBurn", "Echo Burn", unit, 0.2f); f ("ecTone", "Echo Tone", unit, 0.6f); f ("ecMix", "Echo Mix", unit, 0.3f); f ("ecDuck", "Echo Duck", unit, 0.0f); f ("ecDuckRel", "Echo Duck Release", logRange (0.03f, 1.5f, 0.3f), 0.3f);
+    b ("ecPing", "Echo Ping Pong", true); f ("ecLink", "Echo Heat Link", unit, 0.0f);
+    b ("rvOn", "Reverb On", false); c ("rvType", "Reverb Type", juce::StringArray { "Metal", "Tank", "Pipe", "Container", "Warehouse", "Hall", "Plate" }, 5); f ("rvSize", "Reverb Size", unit, 0.5f); f ("rvDecay", "Reverb Decay", unit, 0.5f);
+    f ("rvPre", "Reverb Pre-delay", NR (0.0f, 0.2f), 0.02f); f ("rvTone", "Reverb Tone", unit, 0.6f); f ("rvLowCut", "Reverb Low Cut", logRange (20.0f, 1000.0f, 200.0f), 200.0f); f ("rvMix", "Reverb Mix", unit, 0.3f);
+    f ("rvDuck", "Reverb Duck", unit, 0.0f); f ("rvDuckRel", "Reverb Duck Release", logRange (0.03f, 1.5f, 0.3f), 0.3f); f ("rvLink", "Reverb Heat Link", unit, 0.0f);
+    b ("wdOn", "Wide On", false); f ("wdAmt", "Wide Amount", unit, 0.5f); f ("wdRate", "Wide Rate", unit, 0.4f); f ("wdLink", "Wide Heat Link", unit, 0.0f);
+    b ("frOn", "Freeze Hold", false); f ("frLen", "Freeze Length", NR (0.04f, 0.5f), 0.25f); f ("frLevel", "Freeze Level", unit, 0.8f);
+    b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
+    b ("klOn", "Kick Lock On", false); f ("klDepth", "Kick Lock Depth", unit, 0.8f); f ("klRel", "Kick Lock Release", logRange (0.03f, 0.6f, 0.15f), 0.15f); f ("klLows", "Kick Lock Lows Only", unit, 0.0f);
     return l;
 }
 
@@ -198,6 +215,7 @@ CrucibleProcessor::CrucibleProcessor()
         for (int k = 0; k < 16; ++k) { mdSteps[s][k].store ((float) (kEmo[k] / 6.0)); mdSlide[s][k].store ((float) kEmoSlide[k]); }
         for (int k = 0; k < 8; ++k) mdPts[s][k].store ((float) kGesture[k]);
     }
+    for (int i = 0; i < crucible::kNumFx; ++i) fxOrder[i].store (i);
     loadTaste();
     { juce::WeakReference<CrucibleProcessor> prime (this); }   // crea il riferimento debole sul thread giusto
     seedThread = std::make_unique<SeedThread> (*this);
@@ -275,8 +293,46 @@ crucible::Params CrucibleProcessor::buildParams (const Values& v) const
     return p;
 }
 
+crucible::FxParams CrucibleProcessor::buildFx (const Values& v) const
+{
+    crucible::FxParams q;
+    auto d = [&v] (pid::Id i) { return (double) v[(size_t) i]; };
+    auto on = [&v] (pid::Id i) { return v[(size_t) i] > 0.5f; };
+    auto n = [&v] (pid::Id i) { return (int) std::lround (v[(size_t) i]); };
+    for (int i = 0; i < crucible::kNumFx; ++i) q.order[i] = juce::jlimit (0, (int) crucible::kNumFx - 1, fxOrder[i].load (std::memory_order_relaxed));
+    q.heat = d (pid::heat);
+    q.sqOn = on (pid::sqOn); q.sqAmt = d (pid::sqAmt); q.sqSpeed = d (pid::sqSpeed); q.sqBright = d (pid::sqBright); q.sqLink = d (pid::sqLink);
+    q.shOn = on (pid::shOn); q.shHz = d (pid::shHz); q.shMix = d (pid::shMix); q.shSpread = on (pid::shSpread); q.shLink = d (pid::shLink);
+    static const double chB[4] = { 0.125, 0.25, 0.5, 1.0 }, ecB[6] = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 };
+    q.chOn = on (pid::chOn); q.chPattern = n (pid::chPattern); q.chDepth = d (pid::chDepth); q.chSmooth = d (pid::chSmooth); q.chBeats = chB[juce::jlimit (0, 3, n (pid::chRate))]; q.chLink = d (pid::chLink);
+    q.ecOn = on (pid::ecOn); q.ecBeats = ecB[juce::jlimit (0, 5, n (pid::ecRate))]; q.ecFeedback = d (pid::ecFeedback); q.ecBurn = d (pid::ecBurn); q.ecTone = d (pid::ecTone); q.ecMix = d (pid::ecMix);
+    q.ecDuck = d (pid::ecDuck); q.ecDuckRel = d (pid::ecDuckRel); q.ecPing = on (pid::ecPing); q.ecLink = d (pid::ecLink);
+    q.rvOn = on (pid::rvOn); q.rvType = n (pid::rvType); q.rvSize = d (pid::rvSize); q.rvDecay = d (pid::rvDecay); q.rvPre = d (pid::rvPre); q.rvTone = d (pid::rvTone); q.rvLowCut = d (pid::rvLowCut);
+    q.rvMix = d (pid::rvMix); q.rvDuck = d (pid::rvDuck); q.rvDuckRel = d (pid::rvDuckRel); q.rvLink = d (pid::rvLink);
+    q.wdOn = on (pid::wdOn); q.wdAmt = d (pid::wdAmt); q.wdRate = d (pid::wdRate); q.wdLink = d (pid::wdLink);
+    q.frOn = on (pid::frOn); q.frLen = d (pid::frLen); q.frLevel = d (pid::frLevel);
+    q.clOn = on (pid::clOn); q.clDrive = d (pid::clDrive); q.clHard = d (pid::clHard); q.clLink = d (pid::clLink);
+    q.klOn = on (pid::klOn); q.klDepth = d (pid::klDepth); q.klRel = d (pid::klRel); q.klLows = d (pid::klLows);
+    return q;
+}
+
+void CrucibleProcessor::setFxOrder (const int* order)
+{
+    bool seen[crucible::kNumFx] = {}; int clean[crucible::kNumFx]; int count = 0;
+    for (int i = 0; i < crucible::kNumFx; ++i) { const int e = order[i]; if (e >= 0 && e < crucible::kNumFx && ! seen[e]) { seen[e] = true; clean[count++] = e; } }
+    for (int e = 0; e < crucible::kNumFx; ++e) if (! seen[e]) clean[count++] = e;   // un ordine incompleto viene completato
+    for (int i = 0; i < crucible::kNumFx; ++i) fxOrder[i].store (clean[i]);
+    fxVersion.fetch_add (1);
+}
+
+void CrucibleProcessor::getFxOrder (int* order) const
+{
+    for (int i = 0; i < crucible::kNumFx; ++i) order[i] = fxOrder[i].load();
+}
+
 void CrucibleProcessor::prepareToPlay (double sampleRate, int)
 {
+    fx.prepare (sampleRate);
     engine.setParams (buildParams (currentValues()));
     engine.prepare (sampleRate);
 }
@@ -290,9 +346,13 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const auto vals = currentValues();
     engine.setParams (buildParams (vals));
     const bool mpeOn = vals[(size_t) pid::mpe] > 0.5f;
+    double hostBeats = -1.0;
     if (auto* ph = getPlayHead())
         if (auto pos2 = ph->getPosition())
+        {
             if (auto bpm = pos2->getBpm()) { engine.setTempo (*bpm); currentBpm.store (*bpm); }
+            if (pos2->getIsPlaying()) if (auto ppq = pos2->getPpqPosition()) hostBeats = std::max (0.0, *ppq);
+        }
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     int pos = 0;
@@ -312,6 +372,9 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     }
     if (pos < n) engine.render (L + pos, R + pos, n - pos);
     midi.clear();
+    auto fxp = buildFx (vals); fxp.bpm = currentBpm.load (std::memory_order_relaxed);
+    fx.setParams (fxp);
+    fx.process (L, R, n, hostBeats);
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
     scopePos.store (w, std::memory_order_release);
@@ -358,6 +421,7 @@ void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)
         for (float x : d.pts) txt << " " << x;
         state.setProperty ("motion" + juce::String (s + 1), txt, nullptr);
     }
+    { juce::String o; for (int i = 0; i < crucible::kNumFx; ++i) o << fxOrder[i].load() << " "; state.setProperty ("fxOrder", o.trim(), nullptr); }
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -374,6 +438,10 @@ void CrucibleProcessor::setStateInformation (const void* data, int sizeInBytes)
         for (int k = 0; k < 16; ++k) { d.steps[k] = tok[2 + k].getFloatValue(); d.slide[k] = tok[18 + k].getFloatValue(); }
         for (int k = 0; k < 8; ++k) d.pts[k] = tok[34 + k].getFloatValue();
         setMotionData (s, d);
+    }
+    {
+        juce::StringArray tok; tok.addTokens (state.getProperty ("fxOrder", "").toString(), " ", "");
+        if (tok.size() == crucible::kNumFx) { int o[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) o[i] = tok[i].getIntValue(); setFxOrder (o); }
     }
     apvts.replaceState (state);
     motionVersion.fetch_add (1);
@@ -392,6 +460,7 @@ std::vector<float> CrucibleProcessor::normalised (const Values& v) const
     std::vector<float> out ((size_t) pid::count);
     for (int i = 0; i < pid::count; ++i) out[(size_t) i] = params[(size_t) i] != nullptr ? params[(size_t) i]->convertTo0to1 (v[(size_t) i]) : 0.0f;
     out[(size_t) pid::out] = 0; out[(size_t) pid::bendRange] = 0; out[(size_t) pid::mpe] = 0;   // non fanno parte del suono
+    for (int i = (int) pid::sqOn; i < pid::count; ++i) out[(size_t) i] = 0;                        // gli effetti restano fuori dai gusti
     return out;
 }
 
@@ -399,7 +468,7 @@ void CrucibleProcessor::applyValues (const Values& v)
 {
     for (int i = 0; i < pid::count; ++i)
     {
-        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt) continue;
+        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
         auto* r = params[(size_t) i]; if (r == nullptr) continue;
         const float nv = r->convertTo0to1 (v[(size_t) i]);
         if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
@@ -458,6 +527,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     // restano come sono: volume, bend ed espressione
     const auto cur = currentValues();
     for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt }) v[(size_t) keep] = cur[(size_t) keep];
+    for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = cur[(size_t) i];
     return v;
 }
 

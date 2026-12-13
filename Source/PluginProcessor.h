@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "CrucibleEngine.h"
+#include "CrucibleFx.h"
 #include "Seed.h"
 #include <array>
 #include <atomic>
@@ -19,7 +20,8 @@
     X(att) X(dec) X(sus) X(rel) \
     X(unison) X(detune) X(width) X(bite) X(sub) X(drift) X(bendRange) X(out) X(horde) \
     CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
-    X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt)
+    X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
+    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(frOn) X(frLen) X(frLevel) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows)
 
 namespace pid
 {
@@ -56,7 +58,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     bool supportsMPE() const override { return true; }
-    double getTailLengthSeconds() const override { return 4.0; }
+    double getTailLengthSeconds() const override { return 12.0; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -81,6 +83,11 @@ public:
     MotionData getMotionData (int slot) const;
     std::atomic<int> motionVersion { 0 };
 
+    // ordine degli effetti (KICK LOCK e sempre l'ultimo)
+    void setFxOrder (const int* order);
+    void getFxOrder (int* order) const;
+    std::atomic<int> fxVersion { 0 };
+
     // SEED: genera candidati, li ascolta offline, tiene il migliore. I giudizi insegnano i gusti.
     void requestSeed (int category);
     void rateCurrent (bool like);
@@ -92,6 +99,9 @@ public:
 private:
     class SeedThread;
     crucible::Engine engine;
+    crucible::Fx fx;
+    std::atomic<int> fxOrder[crucible::kNumFx];
+    crucible::FxParams buildFx (const Values& v) const;
     std::array<std::atomic<float>*, pid::count> raws {};
     std::array<juce::RangedAudioParameter*, pid::count> params {};
 
