@@ -122,6 +122,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("pressAmt", "Pressure Amount", NR (-1.0f, 1.0f), 0.5f);
     c ("slideDest", "Slide Dest", dests, 5);
     f ("slideAmt", "Slide Amount", NR (-1.0f, 1.0f), 0.5f);
+    const juce::StringArray sources { "Off", "MOTION 1", "MOTION 2", "MOTION 3", "Pressure", "Slide", "Velocity", "Key", "Random", "Mod Wheel" };
+    for (int k = 1; k <= crucible::kNumMatrix; ++k)   // matrice libera stile Serum
+    {
+        const juce::String m = "mx" + juce::String (k), n = "Matrix " + juce::String (k) + " ";
+        c (m + "Src", n + "Source", sources, 0);
+        c (m + "Dest", n + "Dest", dests, 0);
+        f (m + "Amt", n + "Amount", NR (-1.0f, 1.0f), 0.0f);
+    }
 
     // ---- effetti
     const NR unit (0.0f, 1.0f);
@@ -174,7 +182,7 @@ public:
                 if (mutate)   // piccole variazioni del suono attuale: solo le manopole continue del synth, non gli effetti
                     for (int i = 0; i < (int) pid::sqOn; ++i)
                     {
-                        if (! proc.isFloat[(size_t) i] || i == pid::out || i == pid::ratioA || i == pid::fineA || i == pid::fineB || i == pid::att || i == pid::dec || i == pid::sus || i == pid::rel || rng.nextFloat() > 0.45f) continue;
+                        if (! proc.isFloat[(size_t) i] || i == pid::out || i == pid::ratioA || i == pid::fineA || i == pid::fineB || i == pid::att || i == pid::dec || i == pid::sus || i == pid::rel || (i >= (int) pid::mx1Src && i <= (int) pid::mx8Amt) || rng.nextFloat() > 0.45f) continue;
                         auto* r = proc.params[(size_t) i];
                         const float nv = juce::jlimit (0.0f, 1.0f, r->convertTo0to1 (cand[(size_t) i]) + (rng.nextFloat() - 0.5f) * 0.14f);
                         cand[(size_t) i] = r->convertFrom0to1 (nv);
@@ -322,6 +330,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         else if (m.isPitchWheel()) engine.setPitchBend ((m.getPitchWheelValue() - 8192) / 8192.0, ch);
         else if (m.isChannelPressure()) engine.setPressure (m.getChannelPressureValue() / 127.0, ch);
         else if (m.isController() && m.getControllerNumber() == 74) engine.setSlide (m.getControllerValue() / 127.0, ch);
+        else if (m.isController() && m.getControllerNumber() == 1) engine.setModWheel (m.getControllerValue() / 127.0);
         else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
     }
     if (pos < n) engine.render (L + pos, R + pos, n - pos);
@@ -433,7 +442,8 @@ std::vector<float> CrucibleProcessor::normalised (const Values& v) const
     std::vector<float> out ((size_t) pid::count);
     for (int i = 0; i < pid::count; ++i) out[(size_t) i] = params[(size_t) i] != nullptr ? params[(size_t) i]->convertTo0to1 (v[(size_t) i]) : 0.0f;
     out[(size_t) pid::out] = 0; out[(size_t) pid::bendRange] = 0; out[(size_t) pid::mpe] = 0; out[(size_t) pid::quality] = 0;   // non fanno parte del suono
-    for (int i = (int) pid::sqOn; i < pid::count; ++i) out[(size_t) i] = 0;                        // gli effetti restano fuori dai gusti
+    for (int i = (int) pid::sqOn; i < pid::count; ++i) out[(size_t) i] = 0;
+    for (int i = (int) pid::mx1Src; i <= (int) pid::mx8Amt; ++i) out[(size_t) i] = 0;   // la matrice non fa parte dei gusti                        // gli effetti restano fuori dai gusti
     return out;
 }
 
@@ -441,7 +451,7 @@ void CrucibleProcessor::applyValues (const Values& v)
 {
     for (int i = 0; i < pid::count; ++i)
     {
-        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::quality || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
+        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::quality || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || (i >= (int) pid::mx1Src && i <= (int) pid::mx8Amt) || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
         auto* r = params[(size_t) i]; if (r == nullptr) continue;
         const float nv = r->convertTo0to1 (v[(size_t) i]);
         if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
@@ -501,6 +511,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     // restano come sono: volume, bend ed espressione
     const auto cur = currentValues();
     for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt, quality }) v[(size_t) keep] = cur[(size_t) keep];
+    for (int i = (int) mx1Src; i <= (int) mx8Amt; ++i) v[(size_t) i] = cur[(size_t) i];   // la matrice resta: sono le tue mappature (mod wheel, pressione...)
     for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = cur[(size_t) i];
     return v;
 }

@@ -28,6 +28,11 @@ enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren };
 enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kNumDests };
 
 // MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
+// matrice di modulazione libera (stile Serum): sorgente -> destinazione, quantita
+enum MatrixSource { kSrcOff = 0, kSrcMotion1, kSrcMotion2, kSrcMotion3, kSrcPressure, kSrcSlide, kSrcVelocity, kSrcKey, kSrcRandom, kSrcModWheel, kNumSources };
+constexpr int kNumMatrix = 8;
+struct MatrixSlot { int src = kSrcOff, dest = 0; double amt = 0; };
+
 struct Motion
 {
     int kind = kMotionSteps, dest = kDestOff, nSteps = 16;
@@ -73,6 +78,7 @@ struct Params
     // espressione per nota (MPE) o globale: pressione e slide muovono una destinazione
     int pressDest = kDestHeat, slideDest = kDestOff;
     double pressAmt = 0.5, slideAmt = 0.5, mpeBendRange = 48;
+    MatrixSlot matrix[kNumMatrix];
 };
 
 // ---------- matematica veloce ----------
@@ -288,7 +294,7 @@ struct Strand
     Rng noise;
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
-    int ch = 0; double press = 0, slide = 0;
+    int ch = 0; double press = 0, slide = 0, rnd = 0;
     double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
@@ -296,6 +302,7 @@ struct Strand
         Rng r; r.s = seed;
         note = n; vel = v; cents = r.next() * 8 * p.drift + centsIn; idxv = 1 + r.next() * 0.08 * p.drift;
         for (auto& v2 : ph) v2 = std::abs (r.next()); // fasi libere come nel prototipo: ogni nota leggermente diversa
+        { Rng rr; rr.s = seed ^ 0x9E3779B9u; rnd = rr.next(); }   // sorgente Random della matrice: generatore a parte, cosi i suoni gia fatti non cambiano
         pc = 0;
         for (int i = 0; i < 4; ++i) y[i] = yp[i] = 0;
         F = Fp = 0; stage = 0; env = 0; active = true;
@@ -341,6 +348,7 @@ public:
     void setPitchBend (double normalised, int channel = 0) noexcept { chBend[channel & 31] = normalised; }
     void setPressure (double v, int channel = 0) noexcept { chPress[channel & 31] = clampd (v, 0.0, 1.0); }
     void setSlide (double v, int channel = 0) noexcept { chSlide[channel & 31] = clampd (v, 0.0, 1.0); }
+    void setModWheel (double v) noexcept { modWheel = clampd (v, 0.0, 1.0); }
     void setTempo (double beatsPerMinute) noexcept { bpm = clampd (beatsPerMinute, 20.0, 400.0); }
 
     void noteOn (int note, double vel, int channel = 0) noexcept
@@ -415,7 +423,7 @@ private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
     double fxModOut[4] = { 0, 0, 0, 0 }; int leadStrand = -1;
-    Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {};
+    Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {}, modWheel = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
     std::vector<double> bufL, bufR, histL, histR, fir; int histPos = 0, ctlCount = 0; uint64_t counter = 0;
@@ -467,10 +475,14 @@ private:
         static const double TC[4] = { 1.0, 1.41421356, 1.25992105, 1.61803399 };
         for (auto& m : s.mod) m = 0;
         const double dBeats = kCtl / fs * bpm / 60.0 * s.hordeRate;
+        double mval[3] = { 0, 0, 0 };
+        bool used[3] = { false, false, false };
+        for (const auto& ms : sm.matrix) if (ms.src >= kSrcMotion1 && ms.src <= kSrcMotion3 && ms.dest != kDestOff && std::abs (ms.amt) > 1e-5) used[ms.src - kSrcMotion1] = true;
         for (int k = 0; k < 3; ++k)
         {
             const Motion& mo = sm.motion[k];
-            if (mo.dest == kDestOff || std::abs (mo.depth) < 1e-5) continue;
+            const bool own = mo.dest != kDestOff && std::abs (mo.depth) >= 1e-5;
+            if (! own && ! used[k]) continue;
             const double tb = mo.retrig ? s.tBeats : freeBeats, len = std::max (1e-3, mo.beats);
             double v = 0;
             if (mo.kind == kMotionSteps)
@@ -496,16 +508,34 @@ private:
                 const double ph = s.sirenPh[k], tri = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph;
                 v = (1 - mo.shape) * tri + mo.shape * fastTanh (6 * tri);
             }
-            s.mod[mo.dest] += v * mo.depth * s.hordeDepth;
+            mval[k] = v * s.hordeDepth;
+            if (own) s.mod[mo.dest] += v * mo.depth * s.hordeDepth;   // stesso ordine di calcolo di prima: i suoni gia fatti restano identici
         }
         s.tBeats += dBeats; s.tSec += kCtl / fs;
-        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
         {
             const double pt = std::max (chPress[0], chPress[s.ch]), st = std::max (chSlide[0], chSlide[s.ch]);
             s.press += (pt - s.press) * 0.03; s.slide += (st - s.slide) * 0.03;
             if (sm.pressDest != kDestOff) s.mod[sm.pressDest] += sm.pressAmt * s.press;
             if (sm.slideDest != kDestOff) s.mod[sm.slideDest] += sm.slideAmt * s.slide;
         }
+        for (const auto& ms : sm.matrix)
+        {
+            if (ms.src == kSrcOff || ms.dest <= kDestOff || ms.dest >= kNumDests || std::abs (ms.amt) < 1e-5) continue;
+            double v = 0;
+            switch (ms.src)
+            {
+                case kSrcMotion1: case kSrcMotion2: case kSrcMotion3: v = mval[ms.src - kSrcMotion1]; break;
+                case kSrcPressure: v = s.press; break;
+                case kSrcSlide:    v = s.slide; break;
+                case kSrcVelocity: v = s.vel; break;
+                case kSrcKey:      v = clampd ((s.note - 60.0) / 48.0, -1.0, 1.0); break;
+                case kSrcRandom:   v = s.rnd; break;
+                case kSrcModWheel: v = modWheel; break;
+                default: break;
+            }
+            s.mod[ms.dest] += v * ms.amt;
+        }
+        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
         const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };

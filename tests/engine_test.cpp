@@ -125,6 +125,18 @@ int main()
         printf ("     inviluppo di pitch: %d cicli tra 20 e 40 ms (attesi 4-6), %d in 0.5 s dopo (attesi 220)\n", z0, z1);
         check (z0 >= 4 && z0 <= 6 && std::abs (z1 - 220) <= 1, "PITCH ENV: parte sotto e arriva esattamente sulla nota");
     }
+    // 4d. matrice libera: Mod Wheel -> Pitch (+12 semitoni a fondo corsa), MOTION 2 usato solo dalla matrice
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1;
+        p.matrix[0].src = kSrcModWheel; p.matrix[0].dest = kDestPitch; p.matrix[0].amt = 0.5;
+        Engine e; e.setParams (p); e.prepare (48000.0); e.noteOn (69, 1.0);
+        std::vector<float> L (48000), R (48000); e.render (L.data(), R.data(), 24000);
+        int z0 = 0; for (size_t i = 12001; i < 24000; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++z0;
+        e.setModWheel (1.0); e.render (L.data(), R.data(), 48000);
+        int z1 = 0; for (size_t i = 24001; i < 48000; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++z1;
+        printf ("     matrice: %d cicli in 0.25 s senza mod wheel (attesi 110), %d in 0.5 s a fondo corsa (attesi 440)\n", z0, z1);
+        check (std::abs (z0 - 110) <= 1 && std::abs (z1 - 440) <= 2, "MATRICE: Mod Wheel sposta il pitch della quantita giusta");
+    }
     // 5. peso sulla CPU (informativo)
     {
         Params p; p.unison = 3; p.fA.type = kLadder; p.fB.type = kVox; p.fB.pos = kPost; p.waveA = kXY; p.xA = 0.5; p.yA = 0.4; p.core = 0.4; p.sus = 1;

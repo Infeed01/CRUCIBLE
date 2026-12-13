@@ -7,15 +7,16 @@ CHECK = sys.argv[1] if len(sys.argv) > 1 else "/tmp/preset_check"
 ids = re.findall(r"X\((\w+)\)", open(ROOT + "/Source/ParamMap.h").read().split("#define CRUCIBLE_PARAM_IDS(X)")[1].split("namespace pid")[0])
 body = open(ROOT + "/Source/ParamMap.h").read().split("#define CRUCIBLE_PARAM_IDS(X)")[1].split("namespace pid")[0]
 IDS = []
-for m in re.finditer(r"CRUCIBLE_FILTER_IDS\(X, (\w)\)|CRUCIBLE_MOTION_IDS\(X, (\w+)\)|X\((\w+)\)", body):
+for m in re.finditer(r"CRUCIBLE_FILTER_IDS\(X, (\w)\)|CRUCIBLE_MOTION_IDS\(X, (\w+)\)|CRUCIBLE_MATRIX_IDS\(X, (\d)\)|X\((\w+)\)", body):
     if m.group(1): IDS += [b + m.group(1) for b in "fType fPos fCut fRes fDrive fEnv fDecay fKey fFm fMix".split()]
     elif m.group(2): IDS += [m.group(2) + b for b in "Form Dest Depth Rate Var Shape Accel Retrig Loop".split()]
-    else: IDS.append(m.group(3))
+    elif m.group(3): IDS += ["mx" + m.group(3) + b for b in ("Src", "Dest", "Amt")]
+    else: IDS.append(m.group(4))
 
 DEF = dict(heat=.5, temper=0, waveA=0, ratioA=1, fineA=0, levelA=.7, xA=0, yA=0, fbA=.3, waveB=0, ratioB=2, fineB=0, levelB=0, xB=0, yB=0, fmBA=1,
            ratioC=3, amtC=0, ratioD=1, amtD=0, fmDecay=0, forgeType=0, forgeSend=.5, forgeDrive=2, forgeParam=.5, forgeFeedback=0, forgeToA=.3, forgeLevel=.4,
            routing=0, driveType=0, drive=1.5, driveParam=0, driveMix=1, core=0, att=.002, dec=.3, sus=.8, rel=.05,
-           unison=1, detune=12, width=.6, bite=0, sub=0, drift=.3, bendRange=12, out=0, horde=0, pEnvAmt=0, pEnvTime=.2, pEnvCurve=.6, mpe=0, pressDest=11, pressAmt=.5, slideDest=5, slideAmt=.5,
+           unison=1, detune=12, width=.6, bite=0, sub=0, drift=.3, bendRange=12, out=0, horde=0, pEnvAmt=0, pEnvTime=.2, pEnvCurve=.6, **{f'mx{k}{n}': 0 for k in range(1, 9) for n in ('Src', 'Dest', 'Amt')}, mpe=0, pressDest=11, pressAmt=.5, slideDest=5, slideAmt=.5,
            sqOn=0, sqAmt=.5, sqSpeed=.5, sqBright=0, sqLink=0, shOn=0, shHz=50, shMix=1, shSpread=0, shLink=0, chOn=0, chPattern=0xB6DB, chDepth=1, chSmooth=.2, chRate=1, chLink=0,
            ecOn=0, ecRate=2, ecFeedback=.45, ecBurn=.2, ecTone=.6, ecMix=.3, ecDuck=0, ecDuckRel=.3, ecPing=1, ecLink=0,
            rvOn=0, rvType=5, rvSize=.5, rvDecay=.5, rvPre=.02, rvTone=.6, rvLowCut=200, rvMix=.3, rvDuck=0, rvDuckRel=.3, rvLink=0,

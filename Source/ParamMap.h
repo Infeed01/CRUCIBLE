@@ -9,6 +9,7 @@
 // elenco unico degli id dei parametri: da qui nascono sia l'enum sia la tabella dei nomi
 #define CRUCIBLE_FILTER_IDS(X, S) X(fType##S) X(fPos##S) X(fCut##S) X(fRes##S) X(fDrive##S) X(fEnv##S) X(fDecay##S) X(fKey##S) X(fFm##S) X(fMix##S)
 #define CRUCIBLE_MOTION_IDS(X, M) X(M##Form) X(M##Dest) X(M##Depth) X(M##Rate) X(M##Var) X(M##Shape) X(M##Accel) X(M##Retrig) X(M##Loop)
+#define CRUCIBLE_MATRIX_IDS(X, N) X(mx##N##Src) X(mx##N##Dest) X(mx##N##Amt)
 #define CRUCIBLE_PARAM_IDS(X) \
     X(heat) X(temper) \
     X(waveA) X(ratioA) X(fineA) X(levelA) X(xA) X(yA) X(fbA) \
@@ -21,6 +22,7 @@
     X(unison) X(detune) X(width) X(bite) X(sub) X(drift) X(bendRange) X(out) X(horde) X(pEnvAmt) X(pEnvTime) X(pEnvCurve) \
     CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
     X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
+    CRUCIBLE_MATRIX_IDS(X, 1) CRUCIBLE_MATRIX_IDS(X, 2) CRUCIBLE_MATRIX_IDS(X, 3) CRUCIBLE_MATRIX_IDS(X, 4) CRUCIBLE_MATRIX_IDS(X, 5) CRUCIBLE_MATRIX_IDS(X, 6) CRUCIBLE_MATRIX_IDS(X, 7) CRUCIBLE_MATRIX_IDS(X, 8) \
     X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(frOn) X(frLen) X(frLevel) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows) X(quality)
 
 namespace pid
@@ -73,6 +75,11 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
     p.bendRange = d (pid::bendRange); p.outGain = std::pow (10.0, d (pid::out) / 20.0); p.horde = d (pid::horde);
     p.pEnvAmt = d (pid::pEnvAmt); p.pEnvTime = d (pid::pEnvTime); p.pEnvCurve = d (pid::pEnvCurve);
     p.pressDest = n (pid::pressDest); p.pressAmt = d (pid::pressAmt); p.slideDest = n (pid::slideDest); p.slideAmt = d (pid::slideAmt);
+    for (int k = 0; k < crucible::kNumMatrix; ++k)
+    {
+        const int b = (int) pid::mx1Src + 3 * k;
+        p.matrix[k].src = (int) std::lround (v[b]); p.matrix[k].dest = (int) std::lround (v[b + 1]); p.matrix[k].amt = v[b + 2];
+    }
 
     static const pid::Id first[3] = { pid::m1Form, pid::m2Form, pid::m3Form };
     for (int i = 0; i < 3; ++i)
