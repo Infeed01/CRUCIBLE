@@ -235,12 +235,12 @@ function drawMotion(i){const cv=$(`[data-mc="${i}"]`);if(!cv||!PR["m"+i+"Form"])
  g.stroke()}
 function drawMatrix(){const cv=$("#mx"),g=cv.getContext("2d"),W=cv.width,H=cv.height,V=id=>PR[id]?PR[id].n:0,h=V("heat");g.clearRect(0,0,W,H);g.font="700 34px ui-monospace,Menlo,monospace";g.textAlign="center";g.textBaseline="middle";
  const N={D:[520,300],C:[520,1050],B:[1050,1050],A:[1050,300],F:[1600,675],O:[2200,675]},R=110;
- const arrow=(a,b,amt,label,bend=0)=>{const[x0,y0]=N[a],[x1,y1]=N[b],dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,sx=x0+ux*R,sy=y0+uy*R,ex=x1-ux*(R+18),ey=y1-uy*(R+18),mx=(sx+ex)/2-uy*bend,my=(sy+ey)/2+ux*bend;
+ const arrow=(a,b,amt,label,bend=0,side=1)=>{const[x0,y0]=N[a],[x1,y1]=N[b],dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,sx=x0+ux*R,sy=y0+uy*R,ex=x1-ux*(R+18),ey=y1-uy*(R+18),mx=(sx+ex)/2-uy*bend,my=(sy+ey)/2+ux*bend;
   g.strokeStyle=g.fillStyle=amt>.01?heatCol(Math.min(1,.25+amt*.9)):"#30343b";g.lineWidth=3+amt*22;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(mx,my,ex,ey);g.stroke();
   const ang=Math.atan2(ey-my,ex-mx);g.beginPath();g.moveTo(ex+Math.cos(ang)*26,ey+Math.sin(ang)*26);g.lineTo(ex+Math.cos(ang+2.4)*30,ey+Math.sin(ang+2.4)*30);g.lineTo(ex+Math.cos(ang-2.4)*30,ey+Math.sin(ang-2.4)*30);g.fill();
-  g.fillStyle="#a3a9b3";g.font="400 26px ui-monospace,Menlo,monospace";g.fillText(label,mx-uy*34,my+ux*34);g.font="700 34px ui-monospace,Menlo,monospace"};
+  g.fillStyle="#a3a9b3";g.font="400 26px ui-monospace,Menlo,monospace";{const o=(34+Math.abs(uy)*g.measureText(label).width*.55)*side;g.fillText(label,mx-uy*o,my+ux*o)}g.font="700 34px ui-monospace,Menlo,monospace"};
  const loop=(a,amt,label)=>{const[x,y]=N[a];g.strokeStyle=amt>.01?heatCol(Math.min(1,.25+amt*.9)):"#30343b";g.lineWidth=3+amt*18;g.beginPath();g.arc(x,y-R-40,62,.6*Math.PI,2.4*Math.PI);g.stroke();g.fillStyle="#a3a9b3";g.font="400 26px ui-monospace,Menlo,monospace";g.fillText(label,x,y-R-130);g.font="700 34px ui-monospace,Menlo,monospace"};
- arrow("C","B",V("amtC"),"C > B");arrow("B","A",V("fmBA"),"FM B > A");arrow("D","A",V("amtD"),"D > A");loop("A",V("fbA"),"FEEDBACK");
+ arrow("C","B",V("amtC"),"C > B");arrow("B","A",V("fmBA"),"FM B > A",0,-1);arrow("D","A",V("amtD"),"D > A");loop("A",V("fbA"),"FEEDBACK");
  arrow("A","F",V("forgeSend"),"SEND",-60);arrow("B","F",V("forgeSend")*.4,"SEND",60);arrow("F","A",V("forgeToA"),"FORGE > A",-170);loop("F",V("forgeFeedback"),"FEEDBACK");
  arrow("A","O",V("levelA"),"LEVEL A",-330);arrow("B","O",V("levelB"),"LEVEL B",330);arrow("F","O",V("forgeLevel"),"FORGE LEVEL");
  const node=(k,t,s,hot)=>{const[x,y]=N[k];g.beginPath();g.arc(x,y,R,0,7);g.fillStyle="#0c0d10";g.fill();g.lineWidth=5;g.strokeStyle=hot?heatCol(h):"#5b6470";g.stroke();g.fillStyle="#e8eaed";g.fillText(t,x,y-14);g.fillStyle="#a3a9b3";g.font="400 24px ui-monospace,Menlo,monospace";g.fillText(s,x,y+30);g.font="700 34px ui-monospace,Menlo,monospace"};
