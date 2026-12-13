@@ -1,0 +1,99 @@
+// Test automatici del motore di CRUCIBLE (senza JUCE). Esce con 0 se tutto passa.
+#include "../Source/CrucibleEngine.h"
+#include <chrono>
+#include <cstdio>
+using namespace crucible;
+
+static int fails = 0;
+static void check (bool ok, const char* what) { printf ("%s  %s\n", ok ? "OK  " : "FAIL", what); if (! ok) ++fails; }
+
+struct Out { std::vector<float> L, R; };
+static Out play (Engine& e, int note, double holdSecs, double totalSecs, double sr = 48000.0)
+{
+    const int N = (int) (totalSecs * sr), H = (int) (holdSecs * sr); Out o; o.L.resize ((size_t) N); o.R.resize ((size_t) N);
+    e.noteOn (note, 1.0); int pos = 0; bool off = false;
+    while (pos < N)
+    {
+        if (! off && pos >= H) { e.noteOff (note); off = true; }
+        const int n = std::min (128, N - pos); e.render (o.L.data() + pos, o.R.data() + pos, n); pos += n;
+    }
+    return o;
+}
+static double rms (const std::vector<float>& v, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b; ++i) s += v[i] * v[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
+static double peak (const std::vector<float>& v) { double p = 0; for (auto x : v) p = std::max (p, (double) std::abs (x)); return p; }
+static bool finite (const std::vector<float>& v) { for (auto x : v) if (! std::isfinite (x)) return false; return true; }
+
+int main()
+{
+    // 1. intonazione: seno puro, La 440
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1;
+        Engine e; e.setParams (p); e.prepare (48000.0);
+        auto o = play (e, 69, 1.0, 1.0);
+        int zc = 0; for (size_t i = 24001; i < 48000; ++i) if (o.L[i - 1] < 0 && o.L[i] >= 0) ++zc;
+        printf ("     passaggi per lo zero in 0.5 s: %d (atteso 220)\n", zc);
+        check (std::abs (zc - 220) <= 1, "intonazione del La 440");
+        // purezza: le armoniche di un seno pulito devono stare sotto -70 dB
+        double re1 = 0, im1 = 0, re3 = 0, im3 = 0;
+        for (size_t i = 24000; i < 48000; ++i) { const double t = i / 48000.0; re1 += o.L[i] * std::cos (kTwoPi * 440 * t); im1 += o.L[i] * std::sin (kTwoPi * 440 * t); re3 += o.L[i] * std::cos (kTwoPi * 1320 * t); im3 += o.L[i] * std::sin (kTwoPi * 1320 * t); }
+        const double h3 = 20 * std::log10 (std::hypot (re3, im3) / std::hypot (re1, im1) + 1e-12);
+        printf ("     terza armonica del seno pulito: %.1f dB\n", h3);
+        check (h3 < -70, "seno pulito con HEAT a zero");
+    }
+    // 2. volume stabile lungo HEAT
+    {
+        double lo = 1e9, hi = -1e9;
+        for (double h = 0; h <= 1.0001; h += 0.125)
+        {
+            Params p; p.heat = h; p.drift = 0; p.sus = 1;
+            Engine e; e.setParams (p); e.prepare (48000.0);
+            auto o = play (e, 57, 0.8, 0.8); const double d = 20 * std::log10 (rms (o.L, 9600, 38400) + 1e-12);
+            lo = std::min (lo, d); hi = std::max (hi, d);
+        }
+        printf ("     livello lungo HEAT: da %.1f a %.1f dB\n", lo, hi);
+        check (hi - lo < 9.0, "volume stabile muovendo HEAT");
+    }
+    // 3. la voce si spegne davvero dopo il rilascio
+    {
+        Params p; p.rel = 0.05; Engine e; e.setParams (p); e.prepare (48000.0);
+        auto o = play (e, 60, 0.2, 1.0);
+        check (rms (o.L, 40000, 48000) < 1e-6, "silenzio dopo il rilascio");
+        check (e.activeVoices() == 0, "nessuna voce rimasta accesa");
+    }
+    // 4. fuzz: 300 patch casuali, ogni filtro e distorsione, accordi a 8 voci
+    {
+        Rng r; r.s = 12345; bool allFinite = true; double worst = 0; int silent = 0;
+        auto u = [&r] (double a, double b) { return a + (b - a) * (r.next() * 0.5 + 0.5); };
+        for (int k = 0; k < 300; ++k)
+        {
+            Params p; p.waveA = (int) u (0, 2.99); p.waveB = (int) u (0, 2.99); p.ratioA = u (0.25, 8); p.ratioB = u (0.25, 16); p.levelB = u (0, 1); p.xA = u (0, 1); p.yA = u (0, 1); p.xB = u (0, 1); p.yB = u (0, 1);
+            p.fmBA = u (0, 6); p.fbA = u (0, 1.5); p.amtC = u (0, 3); p.amtD = u (0, 3); p.ratioC = u (0.25, 16); p.ratioD = u (0.25, 16); p.fmDecay = u (0, 1);
+            p.forgeType = k % kNumDistTypes; p.forgeSend = u (0, 1); p.forgeDrive = u (0, 5); p.forgeFeedback = u (0, 1); p.forgeToA = u (0, 1.5); p.forgeLevel = u (0, 1); p.forgeParam = u (0, 1);
+            p.fA.type = k % kNumFiltTypes; p.fA.pos = (k / 3) % 3; p.fA.cutoff = u (20, 18000); p.fA.res = u (0, 0.97); p.fA.drive = u (1, 4); p.fA.env = u (0, 6); p.fA.fm = u (0, 4); p.fA.mix = u (0, 1);
+            p.fB.type = (k / 2) % kNumFiltTypes; p.fB.pos = (k / 5) % 3; p.fB.cutoff = u (20, 18000); p.fB.res = u (0, 0.97); p.fB.drive = u (1, 4); p.fB.fm = u (0, 4); p.routing = k % 2;
+            p.driveType = (k / 4) % kNumDistTypes; p.drive = u (0, 5); p.driveMix = u (0, 1); p.driveParam = u (0, 1); p.core = u (0, 1);
+            p.heat = u (0, 1); p.temper = u (0, 1); p.unison = 1 + k % kMaxUnison; p.bite = u (0, 1); p.sub = u (0, 1); p.att = u (0.001, 0.05); p.rel = u (0.01, 0.2);
+            Engine e; e.setParams (p); e.prepare (k % 7 == 0 ? 96000.0 : (k % 5 == 0 ? 44100.0 : 48000.0));
+            const int N = 9600; std::vector<float> L ((size_t) N), R ((size_t) N);
+            for (int n = 0; n < 8; ++n) e.noteOn (30 + n * 9, 1.0);
+            e.render (L.data(), R.data(), N / 2); e.allNotesOff(); e.render (L.data() + N / 2, R.data() + N / 2, N / 2);
+            if (! finite (L) || ! finite (R)) allFinite = false;
+            worst = std::max (worst, std::max (peak (L), peak (R))); if (peak (L) < 1e-5) ++silent;
+        }
+        printf ("     picco massimo su 300 patch a 8 voci: %.2f, patch mute: %d\n", worst, silent);
+        check (allFinite, "nessun valore non valido (NaN/inf) su 300 patch casuali");
+        check (worst < 24.0, "livello sotto controllo anche nei casi estremi");
+    }
+    // 5. peso sulla CPU (informativo)
+    {
+        Params p; p.unison = 3; p.fA.type = kLadder; p.fB.type = kVox; p.fB.pos = kPost; p.waveA = kXY; p.xA = 0.5; p.yA = 0.4; p.core = 0.4; p.sus = 1;
+        Engine e; e.setParams (p); e.prepare (48000.0);
+        for (int n = 0; n < 4; ++n) e.noteOn (50 + n * 5, 1.0);
+        std::vector<float> L (480), R (480); const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 300; ++i) e.render (L.data(), R.data(), 480);
+        const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        printf ("     CPU: 4 note x unison 3, due filtri: %.1f%% di un core (3 s di audio in %.2f s)\n", secs / 3.0 * 100, secs);
+    }
+    printf (fails == 0 ? "TUTTI I TEST PASSATI\n" : "TEST FALLITI: %d\n", fails);
+    return fails == 0 ? 0 : 1;
+}
