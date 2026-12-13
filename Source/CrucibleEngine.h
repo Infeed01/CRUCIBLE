@@ -24,6 +24,24 @@ enum FiltType { kOff = 0, kLP12, kLadder, kBP, kHP, kNotch, kCombPlus, kCombMinu
 enum FiltPos { kPre = 0, kLoop, kPost };
 enum DistType { kTube = 0, kFold, kClip, kDiode, kRectify, kLoFi, kHarmonic, kBias, kMelt, kNumDistTypes };
 
+enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren };
+enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kNumDests };
+
+// MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
+struct Motion
+{
+    int kind = kMotionSteps, dest = kDestOff, nSteps = 16;
+    double depth = 0;        // -1..1
+    double beats = 0.25;     // STEPS: durata di uno step; CURVE: durata totale; SIREN: durata di un ciclo (in battiti)
+    double variation = 0;    // ogni nota leggermente diversa
+    double shape = 0.3;      // SIREN: da morbida a squadrata
+    double accel = 0;        // SIREN: ottave di velocita in piu per battuta
+    bool retrig = true, loop = true;
+    double steps[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    double slide[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    double pts[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+};
+
 struct FilterParams
 {
     int type = kOff, pos = kPre;
@@ -49,6 +67,8 @@ struct Params
     int unison = 1;
     double detune = 12, width = 0.6, bite = 0, sub = 0, drift = 0.3;
     double bendRange = 12, outGain = 1;
+    Motion motion[3];
+    double horde = 0; // ogni voce dell'unison esegue i MOTION a modo suo
 };
 
 // ---------- matematica veloce ----------
@@ -260,6 +280,7 @@ struct Strand
     Rng noise;
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
+    double tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
     {
@@ -275,6 +296,10 @@ struct Strand
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
+        tBeats = 0;
+        for (int k = 0; k < 3; ++k) { sirenPh[k] = 0; for (int j = 0; j < 16; ++j) mvar[k][j] = r.next(); }
+        hordeRate = 1 + 0.3 * p.horde * r.next(); hordeDepth = 1 + 0.25 * p.horde * r.next();
+        for (auto& m : mod) m = 0;
     }
 };
 
@@ -300,6 +325,7 @@ public:
     }
     void setParams (const Params& np) noexcept { p = np; }
     void setPitchBend (double normalised) noexcept { bend = normalised; } // -1..1
+    void setTempo (double beatsPerMinute) noexcept { bpm = clampd (beatsPerMinute, 20.0, 400.0); }
 
     void noteOn (int note, double vel) noexcept
     {
@@ -316,6 +342,7 @@ public:
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
+            control (s);
         }
     }
     void noteOff (int note) noexcept
@@ -342,7 +369,7 @@ public:
             int pos = 0;
             while (pos < osn)
             {
-                if (ctlCount <= 0) { smooth(); for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
+                if (ctlCount <= 0) { smooth(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
                 const int run = std::min (ctlCount, osn - pos);
                 for (auto& s : strands) if (s.active) runStrand (s, bufL.data() + pos, bufR.data() + pos, run);
                 pos += run; ctlCount -= run;
@@ -366,7 +393,7 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4;
-    Params p, sm; double bend = 0;
+    Params p, sm; double bend = 0, bpm = 120, freeBeats = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
     std::vector<double> bufL, bufR, histL, histR, fir; int histPos = 0, ctlCount = 0; uint64_t counter = 0;
@@ -408,13 +435,47 @@ private:
     void control (Strand& s) noexcept
     {
         static const double TC[4] = { 1.0, 1.41421356, 1.25992105, 1.61803399 };
-        const double semis = s.note - 69 + s.cents / 100 + bend * sm.bendRange + sm.bite * 12 * s.eBiteP;
+        for (auto& m : s.mod) m = 0;
+        const double dBeats = kCtl / fs * bpm / 60.0 * s.hordeRate;
+        for (int k = 0; k < 3; ++k)
+        {
+            const Motion& mo = sm.motion[k];
+            if (mo.dest == kDestOff || std::abs (mo.depth) < 1e-5) continue;
+            const double tb = mo.retrig ? s.tBeats : freeBeats, len = std::max (1e-3, mo.beats);
+            double v = 0;
+            if (mo.kind == kMotionSteps)
+            {
+                const int nS = std::max (1, std::min (16, mo.nSteps)); const double sp = tb / len;
+                long long idx = (long long) sp; const double fr = sp - (double) idx;
+                if (! mo.loop && idx >= nS) idx = nS - 1;
+                const int c = (int) (idx % nS), pv = (int) ((idx + nS - 1) % nS);
+                const double cur = mo.steps[c] + mo.variation * 0.25 * s.mvar[k][c], prev = mo.steps[pv] + mo.variation * 0.25 * s.mvar[k][pv];
+                const double gw = (idx == 0 && mo.retrig) ? 1.0 : (mo.slide[c] > 1e-4 ? std::min (1.0, fr / mo.slide[c]) : 1.0);
+                v = prev + (cur - prev) * gw;
+            }
+            else if (mo.kind == kMotionCurve)
+            {
+                double u = tb / len; if (mo.loop) u -= std::floor (u); else u = std::min (u, 1.0);
+                const double x = u * 7; int a = (int) x; if (a > 6) a = 6; const double fr = x - a;
+                v = (mo.pts[a] + mo.variation * 0.25 * s.mvar[k][a]) * (1 - fr) + (mo.pts[a + 1] + mo.variation * 0.25 * s.mvar[k][a + 1]) * fr;
+            }
+            else
+            {
+                const double rate = std::min (64.0, std::pow (2.0, mo.accel * tb / 4.0) * (1 + mo.variation * 0.15 * s.mvar[k][0])) / len;
+                s.sirenPh[k] += rate * dBeats; s.sirenPh[k] -= std::floor (s.sirenPh[k]);
+                const double ph = s.sirenPh[k], tri = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph;
+                v = (1 - mo.shape) * tri + mo.shape * fastTanh (6 * tri);
+            }
+            s.mod[mo.dest] += v * mo.depth * s.hordeDepth;
+        }
+        s.tBeats += dBeats;
+        const double semis = s.note - 69 + s.cents / 100 + bend * sm.bendRange + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch];
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
-        const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200), sm.ratioB * std::pow (2.0, sm.fineB / 1200), sm.ratioC, sm.ratioD };
+        const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };
         for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], sm.temper) / fs;
         s.incC = s.freq / fs;
-        s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0);
-        s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0);
+        s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutA]);
+        s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutB]);
         if (sm.fA.type != kOff) filtCoef (s.cA, sm.fA.type, s.fcA, fs);
         if (sm.fB.type != kOff) filtCoef (s.cB, sm.fB.type, s.fcB, fs);
         if (sm.core > 0)
@@ -439,8 +500,10 @@ private:
     }
     void runStrand (Strand& s, double* L, double* R, int n) noexcept
     {
-        const double heat = clampd (sm.heat, 0.0, 1.0), hc = std::pow (heat, 1.6), h2 = hc * hc;
-        const double fbs = 0.2 + hc, fd = sm.forgeDrive * (0.4 + 3.0 * h2), hd = sm.drive * (0.5 + 2.0 * hc);
+        const double heat = clampd (sm.heat + s.mod[kDestHeat], 0.0, 1.0), hc = std::pow (heat, 1.6), h2 = hc * hc;
+        const double fbs = 0.2 + hc, fd = std::max (0.0, sm.forgeDrive + 3 * s.mod[kDestForgeDrive]) * (0.4 + 3.0 * h2), hd = std::max (0.0, sm.drive + 3 * s.mod[kDestDrive]) * (0.5 + 2.0 * hc);
+        const double xA = clampd (sm.xA + s.mod[kDestXA], 0.0, 1.0), yA = clampd (sm.yA + s.mod[kDestYA], 0.0, 1.0), xB = clampd (sm.xB + s.mod[kDestXB], 0.0, 1.0), yB = clampd (sm.yB + s.mod[kDestYB], 0.0, 1.0);
+        const double fmBA = std::max (0.0, sm.fmBA + 3 * s.mod[kDestFmBA]), levelB = clampd (sm.levelB + s.mod[kDestLevelB], 0.0, 1.0);
         const double aInc = 1.0 / (std::max (1e-4, sm.att) * fs), dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)), rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
         const double kBP = std::exp (-1.0 / (0.008 * fs)), kBM = std::exp (-1.0 / (0.012 * fs)), kBN = std::exp (-1.0 / (0.006 * fs));
         const double kIdx = sm.fmDecay > 1e-4 ? std::exp (-1.0 / (sm.fmDecay * fs)) : 1.0;
@@ -459,8 +522,8 @@ private:
             double yn[4];
             yn[3] = sm.amtD > 1e-4 ? fastSinTurn (s.ph[3]) : 0.0;
             yn[2] = sm.amtC > 1e-4 ? fastSinTurn (s.ph[2]) : 0.0;
-            yn[1] = oscWave (sm.waveB, s.ph[1] + (sm.amtC * ms * aC) / kTwoPi, sm.xB, sm.yB);
-            yn[0] = oscWave (sm.waveA, s.ph[0] + (sm.fmBA * ms * aB + sm.amtD * ms * aD + sm.fbA * fbs * aA + sm.forgeToA * ms * aF) / kTwoPi, sm.xA, sm.yA);
+            yn[1] = oscWave (sm.waveB, s.ph[1] + (sm.amtC * ms * aC) / kTwoPi, xB, yB);
+            yn[0] = oscWave (sm.waveA, s.ph[0] + (fmBA * ms * aB + sm.amtD * ms * aD + sm.fbA * fbs * aA + sm.forgeToA * ms * aF) / kTwoPi, xA, yA);
             double Fn = 0;
             if (useForge)
             {
@@ -471,7 +534,7 @@ private:
             }
             for (int j = 0; j < 4; ++j) { s.yp[j] = s.y[j]; s.y[j] = yn[j]; }
             s.Fp = s.F; s.F = Fn;
-            double X = sm.forgeLevel * Fn + sm.levelA * yn[0] + sm.levelB * yn[1];
+            double X = sm.forgeLevel * Fn + sm.levelA * yn[0] + levelB * yn[1];
             X = stage (s, kPre, X, yn[1]);
             double D = distort (s.dD, X, hd, sm.driveType, sm.driveParam, s.pc, fs);
             D = (1 - sm.driveMix) * X + sm.driveMix * D;

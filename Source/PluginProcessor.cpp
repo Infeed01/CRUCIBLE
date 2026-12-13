@@ -89,6 +89,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("drift", "Drift", NR (0.0f, 1.0f), 0.3f);
     l.add (std::make_unique<API> (juce::ParameterID { "bendRange", 1 }, "Bend Range", 0, 24, 12));
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);
+    f ("horde", "HORDE", NR (0.0f, 1.0f), 0.0f);
+
+    // MOTION: tre movimenti. Finche non c'e l'interfaccia per disegnarli si sceglie una forma pronta.
+    const juce::StringArray forms { "Scalini EMO", "Scalini ottave", "Salita", "Picchiata", "Gesto", "Sirena" };
+    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level" };
+    const juce::StringArray rates { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
+    for (int i = 1; i <= 3; ++i)
+    {
+        const juce::String m = "m" + juce::String (i), n = "Motion " + juce::String (i) + " ";
+        l.add (std::make_unique<APC> (juce::ParameterID { m + "Form", 1 }, n + "Form", forms, i == 1 ? 0 : (i == 2 ? 4 : 5)));
+        l.add (std::make_unique<APC> (juce::ParameterID { m + "Dest", 1 }, n + "Dest", dests, 0));
+        l.add (std::make_unique<APF> (juce::ParameterID { m + "Depth", 1 }, n + "Depth", NR (-1.0f, 1.0f), 0.0f));
+        l.add (std::make_unique<APC> (juce::ParameterID { m + "Rate", 1 }, n + "Rate", rates, i == 1 ? 1 : (i == 2 ? 5 : 2)));
+        l.add (std::make_unique<APF> (juce::ParameterID { m + "Var", 1 }, n + "Variation", NR (0.0f, 1.0f), 0.0f));
+        l.add (std::make_unique<APF> (juce::ParameterID { m + "Shape", 1 }, n + "Siren Shape", NR (0.0f, 1.0f), 0.3f));
+        l.add (std::make_unique<APF> (juce::ParameterID { m + "Accel", 1 }, n + "Siren Accel", NR (0.0f, 4.0f), 0.0f));
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { m + "Retrig", 1 }, n + "Retrig", true));
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { m + "Loop", 1 }, n + "Loop", true));
+    }
     return l;
 }
 
@@ -123,6 +142,34 @@ crucible::Params CrucibleProcessor::readParams() const
     p.att = v ("att"); p.dec = v ("dec"); p.sus = v ("sus"); p.rel = v ("rel");
     p.unison = iv ("unison"); p.detune = v ("detune"); p.width = v ("width"); p.bite = v ("bite"); p.sub = v ("sub"); p.drift = v ("drift");
     p.bendRange = v ("bendRange"); p.outGain = std::pow (10.0, v ("out") / 20.0);
+    p.horde = v ("horde");
+
+    static const double kEmo[16] = { 5.0, 5.25, 4.4, 4.65, 3.2, 2.87, 3.94, 3.94, 4.3, 1.91, 3.94, 3.94, 1.71, 2.87, 1.91, 1.91 }; // ottave, dal suo screech
+    static const double kEmoSlide[16] = { 0.1, 1.0, 0.1, 1.0, 0.3, 0.1, 0.1, 0.1, 0.1, 0.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 };
+    static const double kOct[8] = { 0.0, 1.0, 0.58, 1.58, 1.0, 2.0, 0.58, 0.0 };
+    static const double kUp[8] = { 0.0, 0.03, 0.1, 0.2, 0.35, 0.55, 0.78, 1.0 };
+    static const double kGesture[8] = { 0.0, 0.9, 0.6, -0.3, 0.4, 1.0, 0.7, -0.8 };
+    static const double kBeats[8] = { 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 };
+    for (int i = 0; i < 3; ++i)
+    {
+        const juce::String m = "m" + juce::String (i + 1);
+        auto pv = [this, &m] (const char* suffix) { return (double) apvts.getRawParameterValue (m + suffix)->load(); };
+        auto& mo = p.motion[i];
+        const int form = (int) std::lround (pv ("Form"));
+        mo.dest = (int) std::lround (pv ("Dest")); mo.depth = pv ("Depth");
+        mo.beats = kBeats[juce::jlimit (0, 7, (int) std::lround (pv ("Rate")))];
+        mo.variation = pv ("Var"); mo.shape = pv ("Shape"); mo.accel = pv ("Accel");
+        mo.retrig = pv ("Retrig") > 0.5; mo.loop = pv ("Loop") > 0.5;
+        switch (form)
+        {
+            case 0: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kEmo[k] / 6.0; mo.slide[k] = kEmoSlide[k]; } break;
+            case 1: mo.kind = crucible::kMotionSteps; mo.nSteps = 8; for (int k = 0; k < 8; ++k) { mo.steps[k] = kOct[k] / 6.0; mo.slide[k] = 0.15; } break;
+            case 2: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kUp[k]; break;
+            case 3: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = -kUp[k]; break;
+            case 4: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kGesture[k]; break;
+            default: mo.kind = crucible::kMotionSiren; break;
+        }
+    }
     return p;
 }
 
@@ -139,6 +186,9 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     buffer.clear();
     if (buffer.getNumChannels() < 2 || n == 0) { midi.clear(); return; }
     engine.setParams (readParams());
+    if (auto* ph = getPlayHead())
+        if (auto pos2 = ph->getPosition())
+            if (auto bpm = pos2->getBpm()) engine.setTempo (*bpm);
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     int pos = 0;

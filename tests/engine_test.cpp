@@ -72,6 +72,13 @@ int main()
             p.fA.type = k % kNumFiltTypes; p.fA.pos = (k / 3) % 3; p.fA.cutoff = u (20, 18000); p.fA.res = u (0, 0.97); p.fA.drive = u (1, 4); p.fA.env = u (0, 6); p.fA.fm = u (0, 4); p.fA.mix = u (0, 1);
             p.fB.type = (k / 2) % kNumFiltTypes; p.fB.pos = (k / 5) % 3; p.fB.cutoff = u (20, 18000); p.fB.res = u (0, 0.97); p.fB.drive = u (1, 4); p.fB.fm = u (0, 4); p.routing = k % 2;
             p.driveType = (k / 4) % kNumDistTypes; p.drive = u (0, 5); p.driveMix = u (0, 1); p.driveParam = u (0, 1); p.core = u (0, 1);
+            for (int m = 0; m < 3; ++m)
+            {
+                auto& mo = p.motion[m]; mo.kind = (k + m) % 3; mo.dest = (k * 7 + m * 5) % kNumDests; mo.depth = u (-1, 1); mo.beats = u (0.05, 4); mo.variation = u (0, 1);
+                mo.shape = u (0, 1); mo.accel = u (0, 4); mo.retrig = (k + m) % 2 == 0; mo.loop = k % 3 != 0; mo.nSteps = 1 + (k + m) % 16;
+                for (auto& sv : mo.steps) sv = u (-1, 1); for (auto& sv : mo.slide) sv = u (0, 1); for (auto& sv : mo.pts) sv = u (-1, 1);
+            }
+            p.horde = u (0, 1);
             p.heat = u (0, 1); p.temper = u (0, 1); p.unison = 1 + k % kMaxUnison; p.bite = u (0, 1); p.sub = u (0, 1); p.att = u (0.001, 0.05); p.rel = u (0.01, 0.2);
             Engine e; e.setParams (p); e.prepare (k % 7 == 0 ? 96000.0 : (k % 5 == 0 ? 44100.0 : 48000.0));
             const int N = 9600; std::vector<float> L ((size_t) N), R ((size_t) N);
@@ -83,6 +90,16 @@ int main()
         printf ("     picco massimo su 300 patch a 8 voci: %.2f, patch mute: %d\n", worst, silent);
         check (allFinite, "nessun valore non valido (NaN/inf) su 300 patch casuali");
         check (worst < 24.0, "livello sotto controllo anche nei casi estremi");
+    }
+    // 4b. MOTION: una picchiata di un'ottava sul pitch deve dimezzare la frequenza
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1;
+        auto& mo = p.motion[0]; mo.kind = kMotionCurve; mo.dest = kDestPitch; mo.depth = 0.5; mo.beats = 1.0; mo.loop = false; for (int k = 0; k < 8; ++k) mo.pts[k] = -(k / 7.0);
+        Engine e; e.setParams (p); e.prepare (48000.0); e.setTempo (120.0);
+        auto o = play (e, 69, 1.5, 1.5);
+        int zc = 0; for (size_t i = 48001; i < 72000; ++i) if (o.L[i - 1] < 0 && o.L[i] >= 0) ++zc;
+        printf ("     dopo la picchiata: %d cicli in 0.5 s (atteso 110)\n", zc);
+        check (std::abs (zc - 110) <= 1, "MOTION muove il pitch della quantita giusta");
     }
     // 5. peso sulla CPU (informativo)
     {
