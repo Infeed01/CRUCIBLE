@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#if ! CRUCIBLE_NO_WEBVIEW
+ #include "WebEditor.h"
+#endif
 
 using APF = juce::AudioParameterFloat;
 using APC = juce::AudioParameterChoice;
@@ -68,7 +71,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
         l.add (std::make_unique<APF> (juce::ParameterID { id ("fFm"), 1 }, n + "FM", NR (0.0f, 4.0f), 0.0f));
         l.add (std::make_unique<APF> (juce::ParameterID { id ("fMix"), 1 }, n + "Mix", NR (0.0f, 1.0f), 1.0f));
     }
-    c ("routing", "Filter Routing", juce::StringArray { "Serie", "Parallelo" }, 0);
+    c ("routing", "Filter Routing", juce::StringArray { "Series", "Parallel" }, 0);
 
     c ("driveType", "Drive Type", dists, 0);
     f ("drive", "Drive", NR (0.0f, 5.0f), 1.5f);
@@ -92,7 +95,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("horde", "HORDE", NR (0.0f, 1.0f), 0.0f);
 
     // MOTION: tre movimenti. Finche non c'e l'interfaccia per disegnarli si sceglie una forma pronta.
-    const juce::StringArray forms { "Scalini EMO", "Scalini ottave", "Salita", "Picchiata", "Gesto", "Sirena" };
+    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren" };
     const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level" };
     const juce::StringArray rates { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
     for (int i = 1; i <= 3; ++i)
@@ -188,7 +191,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     engine.setParams (readParams());
     if (auto* ph = getPlayHead())
         if (auto pos2 = ph->getPosition())
-            if (auto bpm = pos2->getBpm()) engine.setTempo (*bpm);
+            if (auto bpm = pos2->getBpm()) { engine.setTempo (*bpm); currentBpm.store (*bpm); }
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     int pos = 0;
@@ -204,14 +207,19 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     }
     if (pos < n) engine.render (L + pos, R + pos, n - pos);
     midi.clear();
+    int w = scopePos.load (std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
+    scopePos.store (w, std::memory_order_release);
+    voiceCount.store (engine.activeVoices(), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* CrucibleProcessor::createEditor()
 {
-    // interfaccia provvisoria della fase 1: tutte le manopole in elenco. La grafica "acciaio fuso" arriva nella fase 2.
-    auto* ed = new juce::GenericAudioProcessorEditor (*this);
-    ed->setSize (520, 720);
-    return ed;
+   #if CRUCIBLE_NO_WEBVIEW
+    return new juce::GenericAudioProcessorEditor (*this);
+   #else
+    return new WebEditor (*this);
+   #endif
 }
 
 void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)

@@ -14,8 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Scarica WebView2 SDK (collegamento statico)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\wv2pkg\Microsoft.Web.WebView2.1.0.1901.177 | Out-Null
+          Invoke-WebRequest -Uri https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.1901.177 -OutFile C:\wv2.zip
+          Expand-Archive -Path C:\wv2.zip -DestinationPath C:\wv2pkg\Microsoft.Web.WebView2.1.0.1901.177 -Force
+
       - name: Configura (x64)
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_WEBVIEW2_PACKAGE_LOCATION=C:/wv2pkg
 
       - name: Compila
         run: cmake --build build --config Release --parallel 4

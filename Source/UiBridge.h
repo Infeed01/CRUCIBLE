@@ -1,0 +1,121 @@
+#pragma once
+#include "PluginProcessor.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+
+// Ponte tra il processore e l'interfaccia web (come RUST, BOUNCE e FORGE KICK): messaggi "init" e "tick"
+// verso la pagina, messaggi "ui" dalla pagina.
+class UiBridge
+{
+public:
+    explicit UiBridge (CrucibleProcessor& p) : proc (p)
+    {
+        for (auto* prm : proc.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm)) params.push_back (r);
+        lastSent.assign (params.size(), -1.0f);
+    }
+    ~UiBridge()
+    {
+        for (auto& id : open) if (auto* r = proc.apvts.getParameter (id)) r->endChangeGesture();
+    }
+
+    juce::var makeInit()
+    {
+        auto* o = new juce::DynamicObject();
+        juce::Array<juce::var> list;
+        for (size_t i = 0; i < params.size(); ++i)
+        {
+            auto& r = *params[i];
+            auto* p = new juce::DynamicObject();
+            const auto& rg = r.getNormalisableRange();
+            p->setProperty ("id", r.getParameterID());
+            p->setProperty ("name", r.getName (64));
+            p->setProperty ("min", rg.start);
+            p->setProperty ("max", rg.end);
+            p->setProperty ("def", r.getDefaultValue());
+            p->setProperty ("n", r.getValue());
+            p->setProperty ("v", r.convertFrom0to1 (r.getValue()));
+            if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (&r))
+            {
+                p->setProperty ("type", "choice");
+                juce::Array<juce::var> ch;
+                for (auto& s : c->choices) ch.add (s);
+                p->setProperty ("choices", ch);
+            }
+            else if (dynamic_cast<juce::AudioParameterBool*> (&r) != nullptr) p->setProperty ("type", "bool");
+            else p->setProperty ("type", "float");
+            list.add (juce::var (p));
+            lastSent[i] = r.getValue();
+        }
+        o->setProperty ("params", list);
+        o->setProperty ("version", JucePlugin_VersionString);
+        return juce::var (o);
+    }
+
+    juce::var makeTick()
+    {
+        auto* o = new juce::DynamicObject();
+        auto* changed = new juce::DynamicObject();
+        bool any = false;
+        for (size_t i = 0; i < params.size(); ++i)
+        {
+            auto& r = *params[i];
+            const float n = r.getValue();
+            if (std::abs (n - lastSent[i]) > 1.0e-6f)
+            {
+                lastSent[i] = n;
+                changed->setProperty (r.getParameterID(), juce::Array<juce::var> { n, r.convertFrom0to1 (n) });
+                any = true;
+            }
+        }
+        if (any) o->setProperty ("p", juce::var (changed)); else delete changed;
+        o->setProperty ("bpm", std::round (proc.currentBpm.load() * 100.0) / 100.0);
+        o->setProperty ("voices", proc.voiceCount.load());
+
+        // spettro del suono vero, per il crogiolo: 32 bande logaritmiche sugli ultimi 1024 campioni
+        float buf[CrucibleProcessor::kScope];
+        const int w = proc.scopePos.load (std::memory_order_acquire);
+        for (int i = 0; i < CrucibleProcessor::kScope; ++i)
+        {
+            const double win = 0.5 - 0.5 * std::cos (6.283185307179586 * i / (CrucibleProcessor::kScope - 1));
+            buf[i] = (float) (win * proc.scope[(size_t) ((w + i) & (CrucibleProcessor::kScope - 1))].load (std::memory_order_relaxed));
+        }
+        juce::Array<juce::var> sp;
+        const double sr = proc.getSampleRate() > 0 ? proc.getSampleRate() : 48000.0;
+        for (int b = 0; b < 32; ++b)
+        {
+            const double f = 60.0 * std::pow (200.0, b / 31.0);   // da 60 Hz a 12 kHz
+            const double c = 2.0 * std::cos (6.283185307179586 * f / sr);
+            double s0 = 0, s1 = 0, s2 = 0;
+            for (int i = 0; i < CrucibleProcessor::kScope; ++i) { s0 = buf[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+            const double power = s1 * s1 + s2 * s2 - c * s1 * s2;
+            const double db = 10.0 * std::log10 (power / (CrucibleProcessor::kScope * CrucibleProcessor::kScope / 16.0) + 1.0e-12);
+            sp.add (std::round (juce::jlimit (0.0, 1.0, (db + 60.0) / 60.0) * 1000.0) / 1000.0);
+        }
+        o->setProperty ("sp", sp);
+        return juce::var (o);
+    }
+
+    void handle (const juce::var& msg)
+    {
+        const auto t = msg.getProperty ("t", "").toString();
+        const auto id = msg.getProperty ("id", "").toString();
+        auto* r = id.isNotEmpty() ? proc.apvts.getParameter (id) : nullptr;
+        if (r == nullptr) return;
+        if (t == "begin") { if (! open.contains (id)) { open.add (id); r->beginChangeGesture(); } }
+        else if (t == "end") { if (open.contains (id)) { open.removeString (id); r->endChangeGesture(); } }
+        else if (t == "set")
+        {
+            const auto nv = msg.getProperty ("n", juce::var());
+            if (! (nv.isDouble() || nv.isInt() || nv.isInt64()) || ! std::isfinite ((double) nv)) return;   // messaggio malformato: ignorato
+            const float n = juce::jlimit (0.0f, 1.0f, (float) (double) nv);
+            if (! open.contains (id)) { r->beginChangeGesture(); r->setValueNotifyingHost (n); r->endChangeGesture(); }
+            else r->setValueNotifyingHost (n);
+        }
+    }
+
+private:
+    CrucibleProcessor& proc;
+    std::vector<juce::RangedAudioParameter*> params;
+    std::vector<float> lastSent;
+    juce::StringArray open;
+};

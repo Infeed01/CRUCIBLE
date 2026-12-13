@@ -1,6 +1,8 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "CrucibleEngine.h"
+#include <array>
+#include <atomic>
 
 class CrucibleProcessor : public juce::AudioProcessor
 {
@@ -32,6 +34,12 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+
+    // dati per l'interfaccia (scritti dal thread audio, letti dal timer dell'interfaccia)
+    static constexpr int kScope = 1024;
+    std::array<std::atomic<float>, kScope> scope {};
+    std::atomic<int> scopePos { 0 }, voiceCount { 0 };
+    std::atomic<double> currentBpm { 120.0 };
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
 private:
