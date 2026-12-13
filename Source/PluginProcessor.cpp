@@ -149,6 +149,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     b ("frOn", "Freeze Hold", false); f ("frLen", "Freeze Length", NR (0.04f, 0.5f), 0.25f); f ("frLevel", "Freeze Level", unit, 0.8f);
     b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
     b ("klOn", "Kick Lock On", false); f ("klDepth", "Kick Lock Depth", unit, 0.8f); f ("klRel", "Kick Lock Release", logRange (0.03f, 0.6f, 0.15f), 0.15f); f ("klLows", "Kick Lock Lows Only", unit, 0.0f);
+    c ("quality", "Quality", juce::StringArray { "Eco", "High" }, 1);   // Eco: meta sovracampionamento, circa meta CPU; in export si usa sempre High
     return l;
 }
 
@@ -334,7 +335,7 @@ void CrucibleProcessor::prepareToPlay (double sampleRate, int)
 {
     fx.prepare (sampleRate);
     engine.setParams (buildParams (currentValues()));
-    engine.prepare (sampleRate);
+    engine.prepare (sampleRate, isNonRealtime() ? 1 : (int) std::lround (raws[(size_t) pid::quality]->load()));
 }
 
 void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -344,6 +345,11 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     buffer.clear();
     if (buffer.getNumChannels() < 2 || n == 0) { midi.clear(); return; }
     const auto vals = currentValues();
+    {
+        // cambio di qualita (o export offline): il motore riparte alla nuova frequenza interna; le note in corso si interrompono
+        const int wantQ = isNonRealtime() ? 1 : (int) std::lround (vals[(size_t) pid::quality]);
+        if (wantQ != engine.quality()) engine.prepare (getSampleRate(), wantQ);
+    }
     engine.setParams (buildParams (vals));
     const bool mpeOn = vals[(size_t) pid::mpe] > 0.5f;
     double hostBeats = -1.0;
@@ -459,7 +465,7 @@ std::vector<float> CrucibleProcessor::normalised (const Values& v) const
 {
     std::vector<float> out ((size_t) pid::count);
     for (int i = 0; i < pid::count; ++i) out[(size_t) i] = params[(size_t) i] != nullptr ? params[(size_t) i]->convertTo0to1 (v[(size_t) i]) : 0.0f;
-    out[(size_t) pid::out] = 0; out[(size_t) pid::bendRange] = 0; out[(size_t) pid::mpe] = 0;   // non fanno parte del suono
+    out[(size_t) pid::out] = 0; out[(size_t) pid::bendRange] = 0; out[(size_t) pid::mpe] = 0; out[(size_t) pid::quality] = 0;   // non fanno parte del suono
     for (int i = (int) pid::sqOn; i < pid::count; ++i) out[(size_t) i] = 0;                        // gli effetti restano fuori dai gusti
     return out;
 }
@@ -468,7 +474,7 @@ void CrucibleProcessor::applyValues (const Values& v)
 {
     for (int i = 0; i < pid::count; ++i)
     {
-        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
+        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::quality || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
         auto* r = params[(size_t) i]; if (r == nullptr) continue;
         const float nv = r->convertTo0to1 (v[(size_t) i]);
         if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
@@ -526,7 +532,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     }
     // restano come sono: volume, bend ed espressione
     const auto cur = currentValues();
-    for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt }) v[(size_t) keep] = cur[(size_t) keep];
+    for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt, quality }) v[(size_t) keep] = cur[(size_t) keep];
     for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = cur[(size_t) i];
     return v;
 }

@@ -260,7 +260,8 @@ private:
         double oL, oR;
         if (t.lines == 4) { oL = rd[0] + rd[2] * 0.7 - rd[1] * 0.3; oR = rd[1] + rd[3] * 0.7 - rd[2] * 0.3; }
         else { oL = 0.6 * (rd[0] - rd[2] + rd[4] - rd[6]); oR = 0.6 * (rd[1] - rd[3] + rd[5] - rd[7]); }
-        const double g = t.gain * amt (p.rvMix, p.rvLink) * duckGain (rvDuckEnv, std::max (std::abs (l), std::abs (r)), p.rvDuck, p.rvDuckRel, sr);
+        // 3.2: taratura misurata, con MIX al massimo la coda parte circa al livello del suono asciutto
+        const double g = 3.2 * t.gain * amt (p.rvMix, p.rvLink) * duckGain (rvDuckEnv, std::max (std::abs (l), std::abs (r)), p.rvDuck, p.rvDuckRel, sr);
         l += oL * g; r += oR * g;
     }
 

@@ -16,7 +16,7 @@ static constexpr double kTwoPi = 6.283185307179586;
 static constexpr double kPi = 3.141592653589793;
 static constexpr int kMaxVoices = 8;
 static constexpr int kMaxUnison = 5;
-static constexpr int kCtl = 16;        // campioni sovracampionati tra un aggiornamento di controllo e l'altro
+static constexpr int kCtl = 32;        // campioni sovracampionati tra un aggiornamento di controllo e l'altro
 static constexpr int kCombSize = 8192; // potenza di 2
 
 enum Wave { kSine = 0, kSaw, kXY };
@@ -160,7 +160,7 @@ inline double distort (DistState& ds, double x, double d, int type, double p, do
 // ---------- filtri ----------
 static constexpr double kFormF[5][3] = { { 800, 1150, 2900 }, { 400, 1700, 2600 }, { 290, 2200, 3000 }, { 450, 800, 2830 }, { 325, 700, 2530 } };
 
-struct FiltCoef { double g = 0, gl = 0, per = 100, ap = 0, inc = 0, vg[3] = { 0, 0, 0 }; };
+struct FiltCoef { double g = 0, gl = 0, per = 100, ap = 0, inc = 0, vg[3] = { 0, 0, 0 }, inv = 1, vinv[3] = { 1, 1, 1 }; };   // inv = 1/(1+2Rg+g^2), calcolato una volta sola
 
 struct FiltState
 {
@@ -178,7 +178,7 @@ struct FiltState
     }
 };
 
-inline void filtCoef (FiltCoef& c, int type, double fc, double fs) noexcept
+inline void filtCoef (FiltCoef& c, int type, double fc, double fs, double res) noexcept
 {
     fc = clampd (fc, 20.0, 0.2 * fs);
     switch (type)
@@ -191,10 +191,11 @@ inline void filtCoef (FiltCoef& c, int type, double fc, double fs) noexcept
         {
             const double v = 4 * clampd (std::log2 (std::max (fc, 100.0) / 200.0) / 5.0, 0.0, 1.0);
             int v0 = (int) v; if (v0 > 3) v0 = 3; const double vf = v - v0;
-            for (int q = 0; q < 3; ++q) c.vg[q] = tanApprox (kPi * (kFormF[v0][q] * (1 - vf) + kFormF[v0 + 1][q] * vf) / fs);
+            const double R = 1.0 - 0.98 * (0.6 + 0.4 * res);
+            for (int q = 0; q < 3; ++q) { c.vg[q] = tanApprox (kPi * (kFormF[v0][q] * (1 - vf) + kFormF[v0 + 1][q] * vf) / fs); c.vinv[q] = 1.0 / (1 + 2 * R * c.vg[q] + c.vg[q] * c.vg[q]); }
             break;
         }
-        default: c.g = tanApprox (kPi * fc / fs); break;
+        default: { c.g = tanApprox (kPi * fc / fs); const double R = 1.0 - 0.97 * res; c.inv = 1.0 / (1 + 2 * R * c.g + c.g * c.g); break; }
     }
 }
 
@@ -206,12 +207,11 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
         case kLadder:
         {
             const double g = c.gl, k = 4.2 * res, in = x - k * st.s[3];
-            // st.ts[] tiene la tanh di ogni stadio calcolata al campione prima: 5 tanh invece di 8
-            st.s[0] += g * (fastTanh (in) - st.ts[0]); const double t0 = fastTanh (st.s[0]);
-            st.s[1] += g * (t0 - st.ts[1]);            const double t1 = fastTanh (st.s[1]);
-            st.s[2] += g * (t1 - st.ts[2]);            const double t2 = fastTanh (st.s[2]);
-            st.s[3] += g * (t2 - st.ts[3]);
-            st.ts[0] = t0; st.ts[1] = t1; st.ts[2] = t2; st.ts[3] = fastTanh (st.s[3]);
+            // una sola saturazione, sull'ingresso con il ritorno: gli stadi restano lineari (costa meno di meta)
+            st.s[0] += g * (fastTanh (in) - st.s[0]);
+            st.s[1] += g * (st.s[0] - st.s[1]);
+            st.s[2] += g * (st.s[1] - st.s[2]);
+            st.s[3] += g * (st.s[2] - st.s[3]);
             return st.s[3] * (1 + 0.6 * k);
         }
         case kCombPlus: case kCombMinus:
@@ -237,7 +237,7 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
             const double R = 1.0 - 0.98 * (0.6 + 0.4 * res); double acc = 0;
             for (int q = 0; q < 3; ++q)
             {
-                const double g = c.vg[q], hh = (x - (2 * R + g) * st.vb[q] - st.vl[q]) / (1 + 2 * R * g + g * g);
+                const double g = c.vg[q], hh = (x - (2 * R + g) * st.vb[q] - st.vl[q]) * c.vinv[q];
                 const double bb = g * hh + st.vb[q]; st.vb[q] = g * hh + bb; const double ll = g * bb + st.vl[q]; st.vl[q] = g * bb + ll;
                 acc += (q == 2 ? 2.0 : 1.0) * bb * 2 * R * 3.0;
             }
@@ -246,7 +246,7 @@ inline double filtTick (FiltState& st, const FiltCoef& c, int type, double x, do
         default:
         {
             const double g = c.g, R = 1.0 - 0.97 * res;
-            const double hp = (x - (2 * R + g) * st.bp - st.lp) / (1 + 2 * R * g + g * g);
+            const double hp = (x - (2 * R + g) * st.bp - st.lp) * c.inv;
             const double b = g * hp + st.bp; st.bp = g * hp + b; const double l = g * b + st.lp; st.lp = g * b + l;
             if (type == kLP12) return l;
             if (type == kBP) return b * 2 * R * 1.5;
@@ -317,9 +317,12 @@ struct Voice { bool active = false; int note = -1; uint64_t age = 0; bool held =
 class Engine
 {
 public:
-    void prepare (double sampleRate)
+    // quality: 0 = Eco (meta sovracampionamento, meta CPU), 1 = High
+    void prepare (double sampleRate, int quality = 1)
     {
         sr = sampleRate; os = sampleRate > 50000.0 ? 2 : 4;
+        if (quality == 0) os = std::max (1, os / 2);
+        curQuality = quality;
 #ifdef CRUCIBLE_FORCE_OS
         os = CRUCIBLE_FORCE_OS;
 #endif
@@ -332,6 +335,7 @@ public:
         sm = p; ctlCount = 0; counter = 0;
     }
     void setParams (const Params& np) noexcept { p = np; }
+    int quality() const noexcept { return curQuality; }
     // canale 0 = globale (o canale master MPE); 1..16 = espressione della singola nota (MPE)
     void setPitchBend (double normalised, int channel = 0) noexcept { chBend[channel & 31] = normalised; }
     void setPressure (double v, int channel = 0) noexcept { chPress[channel & 31] = clampd (v, 0.0, 1.0); }
@@ -404,7 +408,7 @@ public:
 
 private:
     static constexpr int kTaps = 127;
-    double sr = 48000, fs = 192000; int os = 4;
+    double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {};
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
@@ -494,8 +498,8 @@ private:
         s.incC = s.freq / fs;
         s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutA]);
         s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutB]);
-        if (sm.fA.type != kOff) filtCoef (s.cA, sm.fA.type, s.fcA, fs);
-        if (sm.fB.type != kOff) filtCoef (s.cB, sm.fB.type, s.fcB, fs);
+        if (sm.fA.type != kOff) filtCoef (s.cA, sm.fA.type, s.fcA, fs, sm.fA.res);
+        if (sm.fB.type != kOff) filtCoef (s.cB, sm.fB.type, s.fcB, fs, sm.fB.res);
         if (sm.core > 0)
         {
             const double cf = std::min (s.freq * 3.0, fs * 0.2);
@@ -507,8 +511,8 @@ private:
     {
         const bool a = sm.fA.type != kOff && sm.fA.pos == pos, b = sm.fB.type != kOff && sm.fB.pos == pos;
         if (! a && ! b) return x;
-        if (a && sm.fA.fm > 1e-4) filtCoef (s.cA, sm.fA.type, s.fcA * std::exp (0.693147 * sm.fA.fm * modB), fs);
-        if (b && sm.fB.fm > 1e-4) filtCoef (s.cB, sm.fB.type, s.fcB * std::exp (0.693147 * sm.fB.fm * modB), fs);
+        if (a && sm.fA.fm > 1e-4) filtCoef (s.cA, sm.fA.type, s.fcA * std::exp (0.693147 * sm.fA.fm * modB), fs, sm.fA.res);
+        if (b && sm.fB.fm > 1e-4) filtCoef (s.cB, sm.fB.type, s.fcB * std::exp (0.693147 * sm.fB.fm * modB), fs, sm.fB.res);
         if (a && b && sm.routing == 1)
             return 0.5 * (x + sm.fA.mix * (filtTick (s.fsA, s.cA, sm.fA.type, x, sm.fA.res, sm.fA.drive) - x))
                  + 0.5 * (x + sm.fB.mix * (filtTick (s.fsB, s.cB, sm.fB.type, x, sm.fB.res, sm.fB.drive) - x));
