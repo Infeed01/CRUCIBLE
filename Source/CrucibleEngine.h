@@ -66,6 +66,7 @@ struct Params
     double att = 0.002, dec = 0.3, sus = 0.8, rel = 0.05;
     int unison = 1;
     double detune = 12, width = 0.6, bite = 0, sub = 0, drift = 0.3;
+    double pEnvAmt = 0, pEnvTime = 0.2, pEnvCurve = 0.6;   // inviluppo di pitch: parte a pEnvAmt semitoni dalla nota e ci cade sopra in pEnvTime secondi
     double bendRange = 12, outGain = 1;
     Motion motion[3];
     double horde = 0; // ogni voce dell'unison esegue i MOTION a modo suo
@@ -288,7 +289,7 @@ struct Strand
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
     int ch = 0; double press = 0, slide = 0;
-    double tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
+    double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
     {
@@ -304,7 +305,7 @@ struct Strand
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
-        tBeats = 0; press = 0; slide = 0;
+        tBeats = 0; tSec = 0; press = 0; slide = 0;
         for (int k = 0; k < 3; ++k) { sirenPh[k] = 0; for (int j = 0; j < 16; ++j) mvar[k][j] = r.next(); }
         hordeRate = 1 + 0.3 * p.horde * r.next(); hordeDepth = 1 + 0.25 * p.horde * r.next();
         for (auto& m : mod) m = 0;
@@ -453,6 +454,14 @@ private:
         sm.levelA = lA; sm.levelB = lB; sm.fmBA = fmBA; sm.fbA = fbA; sm.forgeLevel = fl; sm.forgeDrive = fd; sm.forgeToA = fta; sm.outGain = og;
         sm.xA = xA; sm.yA = yA; sm.xB = xB; sm.yB = yB; sm.fA.res = rA; sm.fB.res = rB; sm.sub = sub; sm.forgeSend = fs2;
     }
+    // inviluppo di pitch: semitoni da sommare alla nota, t secondi dopo l'attacco
+    double pitchEnv (double t) const noexcept
+    {
+        if (sm.pEnvAmt == 0.0 || t >= sm.pEnvTime) return 0.0;
+        const double k = 0.5 + 7.0 * sm.pEnvCurve, e1 = std::exp (-k), u = t / std::max (1e-3, sm.pEnvTime);
+        return sm.pEnvAmt * (std::exp (-k * u) - e1) / (1.0 - e1);
+    }
+
     void control (Strand& s) noexcept
     {
         static const double TC[4] = { 1.0, 1.41421356, 1.25992105, 1.61803399 };
@@ -489,7 +498,7 @@ private:
             }
             s.mod[mo.dest] += v * mo.depth * s.hordeDepth;
         }
-        s.tBeats += dBeats;
+        s.tBeats += dBeats; s.tSec += kCtl / fs;
         if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
         {
             const double pt = std::max (chPress[0], chPress[s.ch]), st = std::max (chSlide[0], chSlide[s.ch]);
@@ -497,7 +506,7 @@ private:
             if (sm.pressDest != kDestOff) s.mod[sm.pressDest] += sm.pressAmt * s.press;
             if (sm.slideDest != kDestOff) s.mod[sm.slideDest] += sm.slideAmt * s.slide;
         }
-        const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch];
+        const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };
         for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], sm.temper) / fs;

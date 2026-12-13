@@ -114,6 +114,17 @@ int main()
         printf ("     nota con bend MPE: %d cicli in 0.5 s (atteso 440)\n", zc);
         check (std::abs (zc - 440) <= 2, "MPE: il bend sul canale della nota la sposta di un'ottava");
     }
+    // 4c. inviluppo di pitch: parte un'ottava sotto e arriva sulla nota
+    {
+        Params p; p.fmBA = 0; p.fbA = 0; p.forgeSend = 0; p.forgeLevel = 0; p.forgeToA = 0; p.drive = 0; p.heat = 0; p.drift = 0; p.levelA = 1; p.sus = 1;
+        p.pEnvAmt = -12; p.pEnvTime = 0.2; p.pEnvCurve = 0;
+        Engine e; e.setParams (p); e.prepare (48000.0); e.noteOn (69, 1.0);
+        std::vector<float> L (48000), R (48000); e.render (L.data(), R.data(), 48000);
+        int z0 = 0, z1 = 0; for (size_t i = 961; i < 1920; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++z0;       // da 20 a 40 ms: circa 235-250 Hz
+        for (size_t i = 24001; i < 48000; ++i) if (L[i - 1] < 0 && L[i] >= 0) ++z1;                          // dopo l'inviluppo: 440 Hz
+        printf ("     inviluppo di pitch: %d cicli tra 20 e 40 ms (attesi 4-6), %d in 0.5 s dopo (attesi 220)\n", z0, z1);
+        check (z0 >= 4 && z0 <= 6 && std::abs (z1 - 220) <= 1, "PITCH ENV: parte sotto e arriva esattamente sulla nota");
+    }
     // 5. peso sulla CPU (informativo)
     {
         Params p; p.unison = 3; p.fA.type = kLadder; p.fB.type = kVox; p.fB.pos = kPost; p.waveA = kXY; p.xA = 0.5; p.yA = 0.4; p.core = 0.4; p.sus = 1;

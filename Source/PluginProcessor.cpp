@@ -92,6 +92,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("detune", "Detune", NR (0.0f, 40.0f), 12.0f);
     f ("width", "Width", NR (0.0f, 1.0f), 0.6f);
     f ("bite", "BITE", NR (0.0f, 1.0f), 0.0f);
+    f ("pEnvAmt", "Pitch Env Amount", NR (-48.0f, 48.0f), 0.0f);
+    f ("pEnvTime", "Pitch Env Time", logRange (0.01f, 4.0f, 0.25f), 0.2f);
+    f ("pEnvCurve", "Pitch Env Curve", NR (0.0f, 1.0f), 0.6f);
     f ("sub", "Sub Lock", NR (0.0f, 1.0f), 0.0f);
     f ("drift", "Drift", NR (0.0f, 1.0f), 0.3f);
     l.add (std::make_unique<API> (juce::ParameterID { "bendRange", 1 }, "Bend Range", 0, 24, 12));
@@ -463,6 +466,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
         PK (fTypeA, { 0, 2, 3, 6, 8, 10, 10 }); PK (fPosA, { 0, 0, 1 }); LG (fCutA, 300, 3000); U (fResA, 0.3, 0.9); U (fMixA, 0.4, 1.0); S (fKeyA, 0.3);
         PK (driveType, { 0, 1, 2, 3, 4, 6, 8 }); U (drive, 1.0, 3.0); U (driveMix, 0.4, 1.0); U (driveParam, 0, 1); U (core, lead ? 0.2 : 0.0, 0.5);
         PK (unison, { 1, 2, 3, 4 }); U (detune, 6, 18); U (bite, 0, 0.6); S (dec, lead ? 0.5 : 0.3); S (sus, 0.75); S (rel, lead ? 0.08 : 0.05);
+        if (screech) { PK (pEnvAmt, { -19, -16, -14, -12, -12, 12, 16 }); LG (pEnvTime, 0.12, 0.5); U (pEnvCurve, 0.45, 0.8); }   // lo screech ha sempre un inviluppo sul pitch
         PK (m1Dest, { 3, 3, 3, 5, 9, 4 });
         if ((int) v[(size_t) m1Dest] == 3) { PK (m1Form, { 0, 1, 1, 2, 4 }); if ((int) v[(size_t) m1Form] == 0) PK (ratioB, { 1, 2, 4 }); U (m1Depth, 0.5, 1.0); PK (m1Rate, { 1, 1, 2 }); }
         else { PK (m1Form, { 2, 4, 5 }); U (m1Depth, 0.4, 1.0); PK (m1Rate, { 2, 3, 5 }); }
