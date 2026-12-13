@@ -214,15 +214,15 @@ function frame(){const cv=$("#cv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,
   const y=H-30-(i/31)*(H-70)*(.35+.65*h)-r()*30*h,k=W*(.2+r()*.3),dip=(r()-.5)*120*h*amp;
   g.beginPath();g.moveTo(0,H-30);g.bezierCurveTo(k,H-30,k+W*.12,y+dip,W,y);g.lineWidth=1+7*amp*(1-i/40);g.strokeStyle=heatCol(Math.min(1,h*(1.15-i/60)),.35+.65*Math.min(1,amp*1.6));g.globalAlpha=.25+.75*Math.min(1,amp*1.5);g.stroke()}
  g.globalAlpha=1;if(TAB==="matrix")drawMatrix();requestAnimationFrame(frame)}
-const EMO=[5,5.25,4.4,4.65,3.2,2.87,3.94,3.94,4.3,1.91,3.94,3.94,1.71,2.87,1.91,1.91].map(v=>v/6),EMOS=[.1,1,.1,1,.3,.1,.1,.1,.1,.9,.1,.1,.1,.1,.1,.1],OCT=[0,1,.58,1.58,1,2,.58,0].map(v=>v/6),UP=[0,.03,.1,.2,.35,.55,.78,1],GES=[0,.9,.6,-.3,.4,1,.7,-.8];
+const EMO=[5,5.25,4.4,4.65,3.2,2.87,3.94,3.94,4.3,1.91,3.94,3.94,1.71,2.87,1.91,1.91].map(v=>v/6),EMOS=[.1,1,.1,1,.3,.1,.1,.1,.1,.9,.1,.1,.1,.1,.1,.1],OCT=[0,1,.58,1.58,1,2,.58,0].map(v=>v/6),UP=[0,.03,.1,.2,.35,.55,.78,1],GES=[0,.9,.6,-.3,.4,1,.7,-.8],ZAP=[1,.52,.27,.14,.07,.03,.01,0];
 let CUSTOM=[0,1,2].map(()=>({kind:0,n:16,steps:EMO.slice(),slide:EMOS.slice(),pts:GES.slice()}));
-function shapeOf(i){const f=Math.round(PR["m"+i+"Form"].v);if(f===0)return{kind:0,n:16,steps:EMO,slide:EMOS};if(f===1)return{kind:0,n:8,steps:OCT,slide:OCT.map(()=>.15)};if(f===2)return{kind:1,pts:UP};if(f===3)return{kind:1,pts:UP.map(v=>-v)};if(f===4)return{kind:1,pts:GES};if(f===5)return null;return CUSTOM[i-1]}
+function shapeOf(i){const f=Math.round(PR["m"+i+"Form"].v);if(f===0)return{kind:0,n:16,steps:EMO,slide:EMOS};if(f===1)return{kind:0,n:8,steps:OCT,slide:OCT.map(()=>.15)};if(f===2)return{kind:1,pts:UP};if(f===3)return{kind:1,pts:UP.map(v=>-v)};if(f===4)return{kind:1,pts:GES};if(f===5)return null;if(f===7)return{kind:1,pts:ZAP};return CUSTOM[i-1]}
 function motionEdit(cv){const i=+cv.dataset.mc,fid="m"+i+"Form";let drag=false;
  const mv=e=>{const c=CUSTOM[i-1],r=cv.getBoundingClientRect(),x=Math.max(0,Math.min(.9999,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
   if(c.kind===0){const k=Math.floor(x*c.n);if(e.shiftKey)c.slide[k]=1-y;else c.steps[k]=1-2*y}else c.pts[Math.round(x*7)]=1-2*y;
   send({t:"mdata",slot:i-1,kind:c.kind,n:c.n,steps:c.steps,slide:c.slide,pts:c.pts});drawMotion(i)};
  cv.addEventListener("pointerdown",e=>{const f=Math.round(PR[fid].v);if(f===5){HINT.t="The siren is not drawn: choose another form, then draw on it.";return}
-  if(f!==6){const s=shapeOf(i),c=CUSTOM[i-1];c.kind=s.kind;if(s.kind===0){c.n=s.n;for(let k=0;k<16;k++){c.steps[k]=s.steps[k%s.n];c.slide[k]=s.slide[k%s.n]}}else c.pts=s.pts.slice();gesture(fid,()=>setN(fid,1))}
+  if(f!==6){const s=shapeOf(i),c=CUSTOM[i-1];c.kind=s.kind;if(s.kind===0){c.n=s.n;for(let k=0;k<16;k++){c.steps[k]=s.steps[k%s.n];c.slide[k]=s.slide[k%s.n]}}else c.pts=s.pts.slice();gesture(fid,()=>setN(fid,6/(PR[fid].choices.length-1)))}
   drag=true;cv.setPointerCapture(e.pointerId);mv(e)});
  cv.addEventListener("pointermove",e=>{if(drag)mv(e)});const up=()=>{drag=false};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
  cv.addEventListener("pointerenter",()=>hint(fid))}
@@ -271,7 +271,7 @@ else{ // anteprima fuori dal plugin: parametri finti, niente suono
  ch("routing",["Series","Parallel"],0);ch("driveType",D,2);fl("drive",0,5,2.4);fl("driveParam",0,1,0);fl("driveMix",0,1,.55);fl("core",0,1,0);fl("att",.001,2,.002);fl("dec",.01,4,.3);fl("sus",0,1,.8);fl("rel",.01,4,.05);
  fl("unison",1,5,2);fl("detune",0,40,10);fl("width",0,1,.7);fl("bite",0,1,0);fl("sub",0,1,0);fl("drift",0,1,.3);fl("out",-24,6,0);fl("horde",0,1,0);
  const DS=["Off","Pitch","A Ratio","B Ratio","FM B > A","A X","A Y","B X","B Y","Filter A Cutoff","Filter B Cutoff","HEAT","Drive","Forge Drive","B Level","Echo Mix","Reverb Mix","Squash","Shift"],RT=["1/32","1/16","1/8","1/4","1/2","1 bar","2 bars","4 bars"];
- for(const i of[1,2,3]){const m="m"+i;ch(m+"Form",["EMO steps","Octave steps","Rise","Dive","Gesture","Siren","Custom"],[0,4,5][i-1]);ch(m+"Dest",DS,[3,5,0][i-1]);fl(m+"Depth",-1,1,[1,.4,0][i-1]);ch(m+"Rate",RT,[1,5,2][i-1]);fl(m+"Var",0,1,.2);fl(m+"Shape",0,1,.3);fl(m+"Accel",0,4,0);bo(m+"Retrig",1);bo(m+"Loop",1)}
+ for(const i of[1,2,3]){const m="m"+i;ch(m+"Form",["EMO steps","Octave steps","Rise","Dive","Gesture","Siren","Custom","Zap"],[0,4,5][i-1]);ch(m+"Dest",DS,[3,5,0][i-1]);fl(m+"Depth",-1,1,[1,.4,0][i-1]);ch(m+"Rate",RT,[1,5,2][i-1]);fl(m+"Var",0,1,.2);fl(m+"Shape",0,1,.3);fl(m+"Accel",0,4,0);bo(m+"Retrig",1);bo(m+"Loop",1)}
  bo("mpe",0,"MPE");ch("pressDest",DS,11,"Pressure Dest");fl("pressAmt",-1,1,.5,"Pressure Amount");ch("slideDest",DS,5,"Slide Dest");fl("slideAmt",-1,1,.5,"Slide Amount");
  for(const [k,d] of [["sqOn",1],["shOn",0],["chOn",0],["ecOn",1],["rvOn",1],["wdOn",0],["frOn",0],["clOn",1],["klOn",0],["shSpread",0],["ecPing",1]])bo(k,d);
  for(const [k,d] of [["sqAmt",.5],["sqSpeed",.5],["sqLink",0],["shMix",1],["shLink",0],["chDepth",1],["chSmooth",.2],["chLink",0],["ecFeedback",.45],["ecBurn",.2],["ecTone",.6],["ecMix",.3],["ecDuck",.6],["ecDuckRel",.3],["ecLink",0],["rvSize",.5],["rvDecay",.5],["rvTone",.6],["rvMix",.3],["rvDuck",.7],["rvDuckRel",.3],["rvLink",.3],["wdAmt",.5],["wdRate",.4],["wdLink",0],["frLevel",.8],["clHard",.3],["clLink",0],["klDepth",.8],["klLows",0]])fl(k,0,1,d);

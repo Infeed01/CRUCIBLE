@@ -98,7 +98,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);
     f ("horde", "HORDE", NR (0.0f, 1.0f), 0.0f);
 
-    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom" };
+    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap" };
     const juce::StringArray rates { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
     for (int i = 1; i <= 3; ++i)
     {

@@ -52,6 +52,8 @@ int main (int argc, char** argv)
         { ev.clear(); beats = 16; note (0, 7.9, 66); note (8, 3.9, 69); note (12, 3.5, 64); }
         if (argc > 3 && std::string (argv[3]) == "longf")  // note lunghe mono in fa minore, registro basso (riferimento: screech tenuti sul fa)
         { ev.clear(); beats = 16; note (0, 7.9, 53); note (8, 3.9, 56); note (12, 3.5, 51); }
+        if (argc > 3 && std::string (argv[3]) == "zap")    // note mono riattaccate in fa minore: si sente l'inviluppo del pitch a ogni attacco
+        { ev.clear(); beats = 16; note (0, 3.9, 70); note (4, 1.9, 70); note (6, 1.9, 72); note (8, 3.9, 68); note (12, 1.9, 70); note (14, 1.6, 65); }
         std::sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.beat < b.beat; });
         MotionData md[3]; int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
         crucible::Engine e; e.setParams (paramsFromValues (v, md)); e.prepare (SR); e.setTempo (BPM);

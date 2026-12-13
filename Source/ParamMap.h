@@ -46,6 +46,7 @@ inline constexpr double kEmoSlide[16] = { 0.1, 1.0, 0.1, 1.0, 0.3, 0.1, 0.1, 0.1
 inline constexpr double kOct[8] = { 0.0, 1.0, 0.58, 1.58, 1.0, 2.0, 0.58, 0.0 };
 inline constexpr double kUp[8] = { 0.0, 0.03, 0.1, 0.2, 0.35, 0.55, 0.78, 1.0 };
 inline constexpr double kGesture[8] = { 0.0, 0.9, 0.6, -0.3, 0.4, 1.0, 0.7, -0.8 };
+inline constexpr double kZap[8] = { 1.0, 0.52, 0.27, 0.14, 0.07, 0.03, 0.01, 0.0 };   // inviluppo: parte in alto e cade sul valore della nota
 inline constexpr double kBeats[8] = { 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 };
 
 
@@ -90,6 +91,7 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
             case 3: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = -kUp[k]; break;
             case 4: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kGesture[k]; break;
             case 5: mo.kind = crucible::kMotionSiren; break;
+            case 7: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kZap[k]; break;
             default: // disegnato a mano
                 mo.kind = md[i].kind == 1 ? crucible::kMotionCurve : crucible::kMotionSteps;
                 mo.nSteps = std::max (1, std::min (16, md[i].n));
