@@ -45,7 +45,7 @@ public:
     // dati per l'interfaccia (scritti dal thread audio, letti dal timer dell'interfaccia)
     static constexpr int kScope = 1024;
     std::array<std::atomic<float>, kScope> scope {};
-    std::atomic<int> scopePos { 0 }, voiceCount { 0 };
+    std::atomic<int> scopePos { 0 }, voiceCount { 0 }, strandCount { 0 };
     std::atomic<double> currentBpm { 120.0 };
 
     // MOTION disegnati a mano (forma "Custom")

@@ -76,7 +76,7 @@ public:
         }
         if (any) o->setProperty ("p", juce::var (changed)); else delete changed;
         o->setProperty ("bpm", std::round (proc.currentBpm.load() * 100.0) / 100.0);
-        o->setProperty ("voices", proc.voiceCount.load());
+        o->setProperty ("voices", proc.voiceCount.load()); o->setProperty ("strands", proc.strandCount.load());
         o->setProperty ("seedBusy", proc.seedBusy.load());
         o->setProperty ("preset", proc.currentPreset.load());
         if (const int pv = proc.presetVersion.load(); pv != lastPresetVersion) { lastPresetVersion = pv; o->setProperty ("presets", presetList()); }

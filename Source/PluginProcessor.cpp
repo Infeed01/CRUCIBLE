@@ -348,7 +348,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
     scopePos.store (w, std::memory_order_release);
-    voiceCount.store (engine.activeVoices(), std::memory_order_relaxed);
+    voiceCount.store (engine.activeVoices(), std::memory_order_relaxed); strandCount.store (engine.activeStrands(), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* CrucibleProcessor::createEditor()

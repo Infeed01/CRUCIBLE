@@ -419,6 +419,7 @@ public:
         return lastLeadHz;
     }
     int activeVoices() const noexcept { int c = 0; for (int i = 0; i < kMaxVoices; ++i) if (voiceSounding (i)) ++c; return c; }
+    int activeStrands() const noexcept { int c = 0; for (const auto& s : strands) if (s.active) ++c; return c; }   // voci vere: note x copie dell'unison
 
     // scrive n campioni stereo alla frequenza dell'host
     void render (float* outL, float* outR, int n)
