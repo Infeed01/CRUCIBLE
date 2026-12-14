@@ -4,12 +4,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      windows:
+        description: "Compila anche la versione Windows"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   win:
+    # per ora solo Mac (scelta di Matteo, 14 dic): Windows si compila a mano dalla scheda Actions (Run workflow, spunta "windows") per la build finale
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.windows }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -177,6 +184,9 @@ jobs:
         run: |
           cat /tmp/bin/test-summary.txt /tmp/bin/pluginval-summary.txt 2>/dev/null || true
           cat /tmp/bin/win-summary.txt 2>/dev/null || echo "build Windows mancante"
-          if [ ! -f /tmp/bin/CRUCIBLE-WIN-VST3.zip ] || [ -f /tmp/bin/WIN_FAILED.txt ]; then echo "Windows FALLITO"; exit 1; fi
-          ls /tmp/bin/*.pkg /tmp/bin/*.exe || { echo "Installer mancante"; exit 1; }
+          if [ "${{ needs.win.result }}" != "skipped" ]; then
+            if [ ! -f /tmp/bin/CRUCIBLE-WIN-VST3.zip ] || [ -f /tmp/bin/WIN_FAILED.txt ]; then echo "Windows FALLITO"; exit 1; fi
+            ls /tmp/bin/*.exe || { echo "Installer Windows mancante"; exit 1; }
+          fi
+          ls /tmp/bin/*.pkg || { echo "Installer Mac mancante"; exit 1; }
           if [ -f /tmp/bin/TESTS_FAILED.txt ]; then echo "Alcuni test sono falliti: vedi i report nel ramo bin"; exit 1; fi
