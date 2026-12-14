@@ -76,7 +76,7 @@ jobs:
   mac:
     needs: win
     if: always()
-    runs-on: macos-15   # Apple Silicon: i runner Intel non partono piu (14 dic); la build resta Universal
+    runs-on: macos-26   # Apple Silicon (14 dic: i runner macos-15 e macos-15-intel restavano in coda); la build resta Universal
     steps:
       - uses: actions/checkout@v4
 
