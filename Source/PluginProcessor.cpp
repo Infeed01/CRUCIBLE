@@ -96,6 +96,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("pEnvTime", "Pitch Env Time", logRange (0.01f, 4.0f, 0.25f), 0.2f);
     f ("pEnvCurve", "Pitch Env Curve", NR (0.0f, 1.0f), 0.6f);
     f ("sub", "Sub Lock", NR (0.0f, 1.0f), 0.0f);
+    f ("noise", "Noise", NR (0.0f, 1.0f), 0.0f);
+    f ("noiseDec", "Noise Decay", logRange (0.005f, 2.0f, 0.15f), 0.15f);
     f ("drift", "Drift", NR (0.0f, 1.0f), 0.3f);
     l.add (std::make_unique<API> (juce::ParameterID { "bendRange", 1 }, "Bend Range", 0, 24, 12));
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);

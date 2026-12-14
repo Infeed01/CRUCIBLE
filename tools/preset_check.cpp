@@ -35,6 +35,14 @@ int main (int argc, char** argv)
         else if (c == "PAD") { rule = seed::kPad; for (int n : { 57, 60, 64 }) note (0, 6, n); }
         else if (c == "PLUCK") { rule = seed::kPluck; int a[8] = { 69, 72, 76, 74, 72, 69, 67, 69 }; for (int i = 0; i < 8; ++i) note (i * 0.75, 0.5, a[i]); }
         else if (c == "STAB") { for (double b : { 0.5, 1.5, 2.5, 3.25, 4.5, 5.5 }) for (int n : { 57, 60, 64 }) note (b, 0.2, n); }
+        else if (c == "SEQUENCE") { rule = seed::kLead; note (0, 3.9, 54); note (4, 3.9, 57); }   // note tenute: la sequenza la fa il preset
+        else if (c == "DRUMS")
+        {   // colpi: il tipo viene dal nome (Kick, Snare/Clap, Hat/Ride, Tom, altro = percussione)
+            rule = seed::kPluck; const std::string nm = name;
+            const bool kick = nm.find ("Kick") != std::string::npos || nm.find ("Boom") != std::string::npos;
+            const int n0 = kick ? 30 : 50;
+            for (int i = 0; i < 8; ++i) note (i * 0.75, 0.25, n0);
+        }
         else { rule = seed::kFx; note (0, 6, 57); }
         if (argc > 3 && std::string (argv[3]) == "demo")
         {   // sequenze in fa diesis minore, 4 battute a 150 BPM
@@ -46,6 +54,19 @@ int main (int argc, char** argv)
             else if (c == "PAD") { for (int b = 0; b < 4; ++b) for (int n : ch[b]) note (b * 4, b == 3 ? 3.0 : 3.9, n); }
             else if (c == "PLUCK") { for (int b = 0; b < 4; ++b) for (int i = 0; i < 16; ++i) { const int o[8] = { 0, 1, 2, 3, 2, 1, 2, 1 }; const int k = o[i % 8]; if (b == 3 && i > 12) continue; note (b * 4 + i * 0.25, 0.2, k == 3 ? ch[b][0] + 12 : ch[b][k]); } }
             else if (c == "STAB") { for (int b = 0; b < 4; ++b) for (double t : { 0.5, 1.5, 2.5, 3.25, 3.5 }) if (! (b == 3 && t > 3)) for (int n : ch[b]) note (b * 4 + t, 0.2, n); }
+            else if (c == "SEQUENCE") { const int r[4] = { 54, 50, 52, 49 }; for (int k = 0; k < 4; ++k) note (k * 4, 3.9, r[k]); }   // una nota tenuta per battuta: F#m D E C#m
+            else if (c == "DRUMS")
+            {   // 4 battute: cassa in quattro, rullante/clap sul 2 e 4, charleston in levare, tom e percussioni a sedicesimi
+                const std::string nm = name; auto has = [&nm] (const char* k) { return nm.find (k) != std::string::npos; };
+                for (int b = 0; b < 16; ++b)
+                {
+                    if (has ("Kick") || has ("Boom")) { note (b, 0.25, 30); if (b % 4 == 3) note (b + 0.75, 0.2, 30); }
+                    else if (has ("Snare") || has ("Clap")) { if (b % 2 == 1) note (b, 0.25, 50); if (b % 8 == 7) note (b + 0.75, 0.2, 50); }
+                    else if (has ("Hat") || has ("Ride")) { note (b + 0.5, 0.2, 54); if (b % 2) note (b + 0.75, 0.1, 54); }
+                    else if (has ("Tom")) { const int t[4] = { 42, 45, 47, 49 }; if (b % 4 == 3) for (int k = 0; k < 4; ++k) note (b + k * 0.25, 0.2, t[k]); else if (b % 2 == 0) note (b + 0.5, 0.2, 42); }
+                    else { const double o[3] = { 0.25, 0.75, 0.5 }; note (b + o[b % 3], 0.15, 54 + (b % 4 == 2 ? 7 : 0)); }
+                }
+            }
             else note (0, 13, 54);
         }
         if (argc > 3 && std::string (argv[3]) == "long")   // note lunghe mono in fa diesis minore

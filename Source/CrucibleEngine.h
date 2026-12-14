@@ -99,7 +99,8 @@ struct Params
     double att = 0.002, dec = 0.3, sus = 0.8, rel = 0.05;
     int unison = 1;
     double detune = 12, width = 0.6, bite = 0, sub = 0, drift = 0.3;
-    double pEnvAmt = 0, pEnvTime = 0.2, pEnvCurve = 0.6;   // inviluppo di pitch: parte a pEnvAmt semitoni dalla nota e ci cade sopra in pEnvTime secondi
+    double pEnvAmt = 0, pEnvTime = 0.2, pEnvCurve = 0.6;
+    double noise = 0, noiseDec = 0.15;   // NOISE: rumore bianco prima dei filtri, con il suo decadimento (rullanti, charleston, clap)   // inviluppo di pitch: parte a pEnvAmt semitoni dalla nota e ci cade sopra in pEnvTime secondi
     double bendRange = 12, outGain = 1;
     Motion motion[3];
     double horde = 0; // ogni voce dell'unison esegue i MOTION a modo suo
@@ -315,7 +316,7 @@ struct Strand
     int stage = 0; double env = 0;                     // 0 attacco, 1 decadimento/sustain, 2 rilascio
     double note = 60, vel = 1, cents = 0, idxv = 1, gl = 0.7, gr = 0.7;
     double ph[4] = { 0, 0, 0, 0 }, pc = 0, y[4] = { 0, 0, 0, 0 }, yp[4] = { 0, 0, 0, 0 }, F = 0, Fp = 0;
-    double eBiteP = 1, eBiteM = 1, eBiteN = 1, eIdx = 1, eFA = 1, eFB = 1; // inviluppi esponenziali
+    double eNoise = 1, eBiteP = 1, eBiteM = 1, eBiteN = 1, eIdx = 1, eFA = 1, eFB = 1; // inviluppi esponenziali
     FiltState fsA, fsB; FiltCoef cA, cB; DistState dF, dD;
     double rin = 1e-4, rout = 1e-4, ag = 1, agT = 1, dcx = 0, dcy = 0;
     Biquad cl1, cl2, ch1, ch2, sh1, sh2;
@@ -334,7 +335,7 @@ struct Strand
         pc = 0;
         for (int i = 0; i < 4; ++i) y[i] = yp[i] = 0;
         F = Fp = 0; stage = 0; env = 0; active = true;
-        eBiteP = eBiteM = eBiteN = eIdx = eFA = eFB = 1;
+        eNoise = eBiteP = eBiteM = eBiteN = eIdx = eFA = eFB = 1;
         fsA.reset(); fsB.reset(); dF = DistState(); dD = DistState();
         rin = rout = 1e-4; ag = 1; agT = 1; dcx = dcy = 0;
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
@@ -653,11 +654,12 @@ private:
     }
 
     // valori che dipendono solo dai parametri (non dalla voce): una volta per blocco invece che per ogni voce
-    struct BlockCoefs { double aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3]; } bc {};
+    struct BlockCoefs { double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3]; } bc {};
     void blockCoefs() noexcept
     {
         bc.aInc = 1.0 / (std::max (1e-4, sm.att) * fs); bc.dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)); bc.rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
         bc.kBP = std::exp (-1.0 / (0.008 * fs)); bc.kBM = std::exp (-1.0 / (0.012 * fs)); bc.kBN = std::exp (-1.0 / (0.006 * fs));
+        bc.kNz = std::exp (-1.0 / (std::max (1e-3, sm.noiseDec) * fs));
         bc.kIdx = sm.fmDecay > 1e-4 ? std::exp (-1.0 / (sm.fmDecay * fs)) : 1.0;
         bc.kFA = std::exp (-1.0 / (std::max (1e-3, sm.fA.decay) * fs)); bc.kFB = std::exp (-1.0 / (std::max (1e-3, sm.fB.decay) * fs));
         bc.g1 = 1 - std::exp (-1.0 / (0.026 * fs)); bc.g2 = 1 - std::exp (-1.0 / (0.0087 * fs)); bc.dcR = 1 - kTwoPi * 15.0 / fs;
@@ -709,6 +711,7 @@ private:
             for (int j = 0; j < 4; ++j) { s.yp[j] = s.y[j]; s.y[j] = yn[j]; }
             s.Fp = s.F; s.F = Fn;
             double X = sm.forgeLevel * Fn + sm.levelA * yn[0] + levelB * yn[1];
+            if (sm.noise > 0) { X += sm.noise * 1.2 * s.noise.next() * s.eNoise; s.eNoise *= bc.kNz; }
             X = stage (s, kPre, X, yn[1]);
             double D = distort (s.dD, X, hd, sm.driveType, sm.driveParam, s.pc, fs);
             D = (1 - sm.driveMix) * X + sm.driveMix * D;
