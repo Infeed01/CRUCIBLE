@@ -8,12 +8,8 @@
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
 body{font-family:"Avenir Next","Helvetica Neue","Segoe UI",Arial,sans-serif;color:var(--txt)}
-#app{position:absolute;left:0;top:0;width:1580px;height:880px;transform-origin:0 0;display:flex;background:#08090b url(back.webp) center/cover}
+#app{position:absolute;left:0;top:0;width:1280px;height:880px;transform-origin:0 0;display:flex;background:#08090b url(back.webp) center/cover}
 #core{position:relative;width:1280px;height:880px;flex:none;display:flex;flex-direction:column}
-#artpanel{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px 16px 12px 0;min-width:0}
-#artpanel .frame{position:relative;flex:1;border-radius:10px;overflow:hidden;border:1px solid #3a2414;background:#050506;box-shadow:0 0 24px rgba(255,90,20,calc(var(--heat,0.3)*0.35)),inset 0 0 0 1px #ffffff08}
-#artpanel canvas{position:absolute;inset:0;width:100%;height:100%}
-#artpanel .lab{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:var(--lbl);text-align:center}
 #inlogo{height:30px;width:auto;margin:0 4px 0 2px;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 6px rgba(255,110,30,.25));opacity:.92;pointer-events:none}
 .mono,.kw span,.p,select,#hint{font-family:ui-monospace,Menlo,Consolas,monospace}
 #top{height:52px;background:linear-gradient(#ffffff06,#0000);padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
@@ -70,6 +66,8 @@ select{font-size:10px;font-weight:700;color:var(--txt);background:#1d2026;border
 .pad b{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);pointer-events:none}
 #disp{position:relative;flex:1;border-radius:10px;overflow:hidden;background:#08090b;border:1px solid var(--hot);min-height:0}
 #disp canvas{position:absolute;inset:0;width:100%;height:100%}
+#cv{opacity:.72;mix-blend-mode:screen}
+#face{object-fit:cover}
 #pour{position:absolute;inset:0;opacity:0;pointer-events:none;background:linear-gradient(180deg,transparent,var(--hot),transparent)}
 #pour.go{animation:pour .7s ease-out}
 @keyframes pour{0%{opacity:.95;transform:translateY(-100%)}100%{opacity:0;transform:translateY(100%)}}
@@ -89,7 +87,7 @@ select{font-size:10px;font-weight:700;color:var(--txt);background:#1d2026;border
 </style>
 </head>
 <body>
-<div id="app"><div id="core"></div><div id="artpanel"><div class="frame"><canvas id="artc" width="440" height="1240"></canvas></div><div class="lab" id="artlab">ART · INFEED</div></div></div>
+<div id="app"><div id="core"></div></div>
 <script>
 "use strict";
 const BE=(window.__JUCE__&&window.__JUCE__.backend)||null;
@@ -132,7 +130,7 @@ ${osc("B",K("ratioB","RATIO")+K("fineB","FINE")+K("levelB","LEVEL")+K("fmBA","FM
 <div class="box"><div class="hd"><span>AMP</span></div><div class="row sb">${K("att","ATTACK")}${K("dec","DECAY")}${K("sus","SUSTAIN")}${K("rel","RELEASE")}${K("out","OUT")}</div></div>
 </div>
 <div class="col" style="flex:1;min-width:0">
-<div id="disp"><canvas id="cv" width="1240" height="560"></canvas><div id="pour"></div><div id="heatName" class="mono"></div><div id="info" class="mono"></div></div>
+<div id="disp"><canvas id="face" width="1240" height="560"></canvas><canvas id="cv" width="1240" height="560"></canvas><div id="pour"></div><div id="heatName" class="mono"></div><div id="info" class="mono"></div></div>
 <div class="box" id="heatRow" style="flex-direction:row;align-items:center;gap:16px"><label>HEAT</label><div id="heatBar"><div id="heatFill"></div></div><span id="heatVal" class="mono">50</span>${K("temper","TEMPER")}</div>
 <div class="row" style="gap:12px;align-items:stretch"><div class="box" style="flex:1"><div class="hd"><span>FORGE</span>${SEL("forgeType")}</div><div class="row sb">${K("forgeSend","SEND")}${K("forgeDrive","DRIVE")}${K("forgeParam","SHAPE")}${K("forgeFeedback","FEEDBK")}${K("forgeToA","FM > A")}${K("forgeLevel","LEVEL")}</div></div><div class="box" style="width:214px;flex:none"><div class="hd"><span>PITCH ENV</span><canvas id="penv" width="140" height="44" style="width:70px;height:22px"></canvas></div><div class="row sb">${K("pEnvAmt","AMOUNT")}${K("pEnvTime","TIME")}${K("pEnvCurve","CURVE")}</div></div></div>
 <div id="hint"></div>
@@ -232,7 +230,7 @@ function build(init){
  {const bar=$("#heatBar"),p=PR.heat;let drag=false;const mv=e=>{const r=bar.getBoundingClientRect();setN("heat",(e.clientX-r.left)/r.width);hint("heat")};
   bar.addEventListener("pointerdown",e=>{drag=true;bar.setPointerCapture(e.pointerId);send({t:"begin",id:"heat"});mv(e)});bar.addEventListener("pointermove",e=>{if(drag)mv(e)});
   const up=()=>{if(drag){drag=false;send({t:"end",id:"heat"})}};bar.addEventListener("pointerup",up);bar.addEventListener("pointercancel",up);bar.addEventListener("dblclick",()=>gesture("heat",()=>setN("heat",p.def)));bar.addEventListener("pointerenter",()=>hint("heat"));
-  const draw=()=>{$("#heatFill").style.width=(p.n*100)+"%";$("#heatVal").textContent=Math.round(p.n*100);const c=heatCol(p.n);document.documentElement.style.setProperty("--hot",c);document.documentElement.style.setProperty("--heat",p.n);ART.heat=p.n;$("#heatVal").style.color=c;
+  const draw=()=>{$("#heatFill").style.width=(p.n*100)+"%";$("#heatVal").textContent=Math.round(p.n*100);const c=heatCol(p.n);document.documentElement.style.setProperty("--hot",c);$("#heatVal").style.color=c;
    $("#heatName").textContent=p.n<.2?"COLD STEEL":p.n<.5?"GLOWING":p.n<.8?"MOLTEN":"WHITE HOT";$("#disp").style.boxShadow=`0 0 ${6+34*p.n}px ${c}`};ups.push(i=>{if(i==="heat")draw()});draw()}
  for(const i of[1,2,3])ups.push(id=>{if(id.startsWith("m"+i))drawMotion(i)}),drawMotion(i);
  $("#seed").onclick=()=>{if(BE)send({t:"seed",cat:+$("#cat").value});else{uSnapshot();seed();pour()}};$("#mutate").onclick=()=>{if(BE)send({t:"mutate"});else{uSnapshot();mutate();pour()}};
@@ -278,7 +276,7 @@ function seed(){const F={heat:[.4,.85],levelA:[.6,.9],levelB:[0,.5],xA:[0,.8],yA
  const rb=PR.ratioB;if(rb)setV("ratioB",pick([.17,.33,.5,.66,.75]));
  const d=pick([0,3,3,5,9,4]);setV("m1Dest",d);setV("m1Form",pick([0,1,2,4,5]));setV("m1Depth",d?rnd(.6,1):.5);setV("m1Rate",pick([1,1,2,3,5]));setV("m1Var",rnd(0,.5));dispSeed=Math.floor(Math.random()*9999)}
 function mutate(){for(const id in PR){const p=PR[id];if(/^(sq|sh|ch|ec|rv|wd|fr|cl|kl)[A-Z]/.test(id)||p.type!=="float"||id==="out"||id==="sus"||id==="att"||id==="rel"||id==="dec"||id==="unison"||id==="ratioA"||id==="fineA"||id==="fineB")continue;if(Math.random()<.45)setV(id,p.n+(Math.random()-.5)*.14)}dispSeed++}
-function pour(){ART.kick=1;const e=$("#pour");e.classList.remove("go");void e.offsetWidth;e.classList.add("go")}
+function pour(){FACE.kick=1;const e=$("#pour");e.classList.remove("go");void e.offsetWidth;e.classList.add("go")}
 
 // ---------- drawing ----------
 function heatCol(t,dim=1){const S=[[111,128,148],[255,122,26],[255,243,214]],a=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;return"rgb("+S[a].map((v,i)=>Math.round((v+(S[a+1][i]-v)*u)*dim)).join(",")+")"}
@@ -381,26 +379,52 @@ function drawRout(){const cv=$("#froutc");if(!cv||!PR.routing)return;const g=cv.
  else{g.strokeRect(26,1,20,11);g.strokeRect(26,16,20,11);g.beginPath();g.moveTo(0,14);g.lineTo(14,14);g.lineTo(14,6);g.lineTo(26,6);g.moveTo(14,14);g.lineTo(14,22);g.lineTo(26,22);g.moveTo(46,6);g.lineTo(58,6);g.lineTo(58,22);g.lineTo(46,22);g.moveTo(58,14);g.lineTo(72,14);g.stroke();g.font="700 9px ui-monospace";g.textAlign="center";g.fillText("A",36,10);g.fillText("B",36,25)}}
 function drawPenv(){const cv=$("#penv");if(!cv||!PR.pEnvAmt)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,a=Math.max(-1,Math.min(1,PR.pEnvAmt.v/24)),k=.5+7*PR.pEnvCurve.v;g.clearRect(0,0,W,H);g.strokeStyle=Math.abs(a)>.01?"#ff8a2a":"#5b6470";g.lineWidth=3;g.beginPath();
  for(let i=0;i<=40;i++){const u=i/40,sh=(Math.exp(-k*u)-Math.exp(-k))/(1-Math.exp(-k)),x=4+u*(W*.7-4),y=H/2-a*sh*(H/2-4)*(Math.abs(a)<.25?4*0+1:1);i?g.lineTo(x,y):g.moveTo(x,y)}g.lineTo(W-4,H/2);g.stroke()}
-// ---- pannello artwork (provvisorio: artwork di un plugin precedente). HEAT accende le parti incandescenti,
-// SEED/MUTATE e i preset danno un colpo di calore. Solo metodi di fusione del canvas.
-const ART={img:new Image(),heat:0.5,kick:0,shown:-1,hot:null};
-ART.img.onload=()=>{const c=document.createElement("canvas");c.width=440;c.height=1240;const h=c.getContext("2d");
- h.drawImage(ART.img,0,0,440,1240);h.globalCompositeOperation="multiply";h.fillStyle="#ff3a00";h.fillRect(0,0,440,1240);h.drawImage(ART.img,0,0,440,1240);ART.hot=c;artLoop()};
-ART.img.src="art.webp";
-function artLoop(){const g=$("#artc").getContext("2d"),v=ART.heat+ART.kick*0.8,t=performance.now()/1000;
- if(Math.abs(v-ART.shown)>0.002||ART.kick>0.001){ART.shown=v;g.globalCompositeOperation="source-over";g.globalAlpha=1;g.drawImage(ART.img,0,0,440,1240);
-  g.fillStyle=`rgba(0,0,0,${0.45-0.4*Math.min(1,ART.heat)})`;g.fillRect(0,0,440,1240);
-  g.globalCompositeOperation="lighter";g.globalAlpha=Math.min(1,0.15+v*0.9);g.drawImage(ART.hot,0,0);g.globalAlpha=1;g.globalCompositeOperation="source-over";
-  g.fillStyle="rgba(0,0,0,.18)";for(let y=0;y<1240;y+=4)g.fillRect(0,y,440,1)}
- ART.kick*=0.9;if(ART.kick<0.002)ART.kick=0;requestAnimationFrame(artLoop)}
+// ---- artwork nel crogiolo: volto di ghisa. HEAT solleva i capelli (carichi di elettricita'), accende crepe e occhi;
+// SEED/MUTATE/preset danno una scarica. WebGL: deformazione polare attorno alla corona, il volto resta fermo.
+const FACE={kick:0,gl:null,img:new Image()};
+FACE.img.onload=()=>{const cv=$("#face");let gl=null;try{gl=cv.getContext("webgl",{premultipliedAlpha:false})}catch(e){}
+ if(!gl){const g=cv.getContext("2d");const d=()=>{g.globalAlpha=1;g.drawImage(FACE.img,0,0,1240,560);g.fillStyle=`rgba(0,0,0,${.5-.4*(PR.heat?PR.heat.n:.5)})`;g.fillRect(0,0,1240,560);requestAnimationFrame(d)};d();return}
+ const VS="attribute vec2 a;varying vec2 uv;void main(){uv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}";
+ const FS=`precision highp float;varying vec2 uv;uniform sampler2D img;uniform float heat,t,kick;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+ void main(){const float A=2.2143;vec2 p=vec2(uv.x*A,uv.y),P=vec2(.5*A,-.06);
+  float fy=(p.y-.39)/.36,wf=.215*sqrt(max(0.,1.-fy*fy));if(p.y>.6)wf=max(wf,.11);
+  vec2 d=p-P;float r=length(d),ang=atan(d.x,d.y),thf=atan(wf,max(d.y,.001)),aa=abs(ang);
+  float lift=pow(heat,1.4)*1.25+kick*.5,src=aa;
+  float out_=max(0.,aa-thf);
+  float jit=(n(vec2(r*4.-t*1.6,ang*3.))-.5)*.06*(pow(heat,2.)+kick)*smoothstep(0.,.15,out_);
+  if(aa>thf)src=thf+out_/(1.+lift)+jit;
+  float rs=r/(1.+.10*lift*smoothstep(0.,.1,out_));
+  vec2 q=P+rs*vec2(sign(ang)*sin(src),cos(src));vec2 su=vec2(q.x/A,q.y);
+  vec3 c=texture2D(img,su).rgb;c*=smoothstep(0.,.1,su.y)*smoothstep(1.,.9,su.y)*smoothstep(0.,.04,su.x)*smoothstep(1.,.96,su.x);if(su.x<0.||su.x>1.||su.y<0.||su.y>1.)c=vec3(0.);
+  float hot=smoothstep(.12,.45,c.r-c.b);
+  c*=.42+.45*heat;
+  c+=hot*vec3(1.,.42,.06)*(pow(heat,1.5)*1.3+kick*.8)*(.85+.15*sin(t*9.+uv.y*20.));
+  float hair=smoothstep(.04,.16,dot(c,vec3(.4)));float arc=pow(1.-abs(n(vec2(r*3.-t*5.,src*70.))*2.-1.),40.)*hair*smoothstep(.03,.25,out_)*(pow(heat,3.)*1.1+kick*1.8)*step(.45,n(vec2(t*7.,src*9.)));
+  c+=arc*vec3(1.,.75,.5);
+  float v=smoothstep(1.25,.35,length((uv-vec2(.5,.45))*vec2(1.6,1.)));c*=.35+.65*v;
+  gl_FragColor=vec4(c,1.);}`;
+ const sh=(ty,src)=>{const o=gl.createShader(ty);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.log(gl.getShaderInfoLog(o));return o};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const la=gl.getAttribLocation(pr,"a");gl.enableVertexAttribArray(la);gl.vertexAttribPointer(la,2,gl.FLOAT,false,0,0);
+ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,FACE.img);
+ for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ const U={heat:gl.getUniformLocation(pr,"heat"),t:gl.getUniformLocation(pr,"t"),kick:gl.getUniformLocation(pr,"kick")};
+ let hs=PR.heat?PR.heat.n:.5;
+ const loop=()=>{const tgt=PR.heat?PR.heat.n:.5;hs+=(tgt-hs)*.12;FACE.kick*=.93;if(FACE.kick<.003)FACE.kick=0;
+  if(TAB==="main"){gl.viewport(0,0,1240,560);gl.uniform1f(U.heat,hs);gl.uniform1f(U.t,performance.now()/1000);gl.uniform1f(U.kick,FACE.kick);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  requestAnimationFrame(loop)};loop()};
+FACE.img.src="face.webp";
 {const ks=new Image();ks.onload=()=>$("#app").classList.add("spr");ks.src="knob.webp"}
 let ZOOM=1;
 function oscXY(p,x,y){if(x<1e-4&&y<1e-4)return Math.sin(2*Math.PI*p);const d=.5-.47*x,w=p<d?.5*p/d:.5+.5*(p-d)/(1-d),base=Math.sin(2*Math.PI*w);if(y<1e-4)return base;return Math.max(-1.6,Math.min(1.6,(1-y)*base+y*(1-p)*Math.sin(2*Math.PI*w*(1+7*y))*1.6))/1.25}
 function modReach(ix,iy){const dx={xA:5,yA:6,xB:7,yB:8},tx=dx[ix],ty=dx[iy];let rx=0,ry=0;const V=id=>PR[id]?PR[id].v:0;
  const add=(dest,amt)=>{if(dest===tx)rx+=amt;if(dest===ty)ry+=amt};for(const i of[1,2,3])add(Math.round(V("m"+i+"Dest")),V("m"+i+"Depth"));add(Math.round(V("pressDest")),V("pressAmt"));add(Math.round(V("slideDest")),V("slideAmt"));
  for(let k=1;k<=8;k++)if(Math.round(V("mx"+k+"Src"))>0)add(Math.round(V("mx"+k+"Dest")),V("mx"+k+"Amt"));return[rx,ry]}
-function fit(){const a=$("#app"),s=Math.min(window.innerWidth/1580,window.innerHeight/880)*ZOOM;a.style.transform=`scale(${s})`;
- if(!BE){document.documentElement.style.overflow=document.body.style.overflow=ZOOM>1?"auto":"hidden";document.body.style.width=(1580*s)+"px";document.body.style.height=(880*s)+"px"}}
+function fit(){const a=$("#app"),s=Math.min(window.innerWidth/1280,window.innerHeight/880)*ZOOM;a.style.transform=`scale(${s})`;
+ if(!BE){document.documentElement.style.overflow=document.body.style.overflow=ZOOM>1?"auto":"hidden";document.body.style.width=(1280*s)+"px";document.body.style.height=(880*s)+"px"}}
 if(!BE){ // anteprima su telefono: lente per ingrandire e scorrere
  const z=document.createElement("div");z.style.cssText="position:fixed;right:10px;bottom:10px;z-index:9;display:flex;gap:6px";
  z.innerHTML='<button class="p" style="font-size:18px;padding:8px 14px" aria-label="Zoom out">−</button><button class="p on" style="font-size:18px;padding:8px 14px" aria-label="Zoom in">+</button>';
