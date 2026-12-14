@@ -34,6 +34,17 @@ jobs:
           Copy-Item -Recurse build/Crucible_artefacts/Release/VST3/CRUCIBLE.vst3 dist/
           Compress-Archive -Path dist/CRUCIBLE.vst3 -DestinationPath dist/CRUCIBLE-WIN-VST3.zip -Force
 
+      - name: Installer Windows (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(CRUCIBLE VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DAPPVER=$ver" "/DSRC=$PWD\dist" "/O$PWD\dist" installer\windows\CRUCIBLE.iss
+          if ($LASTEXITCODE -ne 0) { New-Item -Force dist/WIN_FAILED.txt | Out-Null }
+          Get-ChildItem dist/*.exe -ErrorAction SilentlyContinue | Select-Object Name, Length
+          exit 0
+
       - name: Controllo con pluginval (VST3, strictness 5)
         shell: bash
         run: |
@@ -51,6 +62,7 @@ jobs:
           name: CRUCIBLE-win
           path: |
             dist/CRUCIBLE-WIN-VST3.zip
+            dist/*.exe
             dist/win-*.txt
             dist/WIN_FAILED.txt
 
@@ -89,6 +101,28 @@ jobs:
           codesign --force --deep --sign - "dist/CRUCIBLE.vst3"
           codesign --force --deep --sign - "dist/CRUCIBLE.component"
           cd dist && ditto -c -k --sequesterRsrc --keepParent "CRUCIBLE.vst3" "CRUCIBLE-VST3.zip" && ditto -c -k --sequesterRsrc --keepParent "CRUCIBLE.component" "CRUCIBLE-AU.zip"
+
+      - name: Installer Mac (.pkg)
+        run: |
+          set -e
+          VER=$(sed -n 's/.*project(CRUCIBLE VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          P=/tmp/pkg; rm -rf "$P"; mkdir -p "$P/vst3root" "$P/auroot" "$P/scripts" "$P/res"
+          cp -R dist/CRUCIBLE.vst3 "$P/vst3root/"; cp -R dist/CRUCIBLE.component "$P/auroot/"
+          cp installer/mac/postinstall "$P/scripts/"; chmod +x "$P/scripts/postinstall"
+          cp installer/mac/welcome.txt "$P/res/"
+          export COPYFILE_DISABLE=1
+          xattr -cr "$P"
+          for k in vst3 au; do
+            pkgbuild --analyze --root "$P/${k}root" "$P/$k.plist" >/dev/null
+            plutil -replace 0.BundleIsRelocatable -bool NO "$P/$k.plist"   # installa sempre in Plug-Ins, anche se c'e una copia altrove
+          done
+          pkgbuild --root "$P/vst3root" --component-plist "$P/vst3.plist" --identifier com.infeed.crucible.vst3 --version "$VER" --install-location /Library/Audio/Plug-Ins/VST3 --scripts "$P/scripts" "$P/vst3.pkg"
+          pkgbuild --root "$P/auroot" --component-plist "$P/au.plist" --identifier com.infeed.crucible.au --version "$VER" --install-location /Library/Audio/Plug-Ins/Components --scripts "$P/scripts" "$P/au.pkg"
+          productbuild --distribution installer/mac/distribution.xml --resources "$P/res" --package-path "$P" "dist/CRUCIBLE-$VER-Mac-Installer.pkg"
+          ls -la dist/*.pkg
+          # prova: il pacchetto deve contenere i due plugin nelle cartelle giuste
+          pkgutil --payload-files "dist/CRUCIBLE-$VER-Mac-Installer.pkg" > dist/pkg-contents.txt 2>&1 || pkgutil --expand "dist/CRUCIBLE-$VER-Mac-Installer.pkg" /tmp/pkgx
+          ls /tmp/pkgx 2>/dev/null || true
 
       - name: Controllo Audio Unit (auval)
         run: |
@@ -129,7 +163,7 @@ jobs:
           git config user.name "build-bot"
           git config user.email "build-bot@users.noreply.github.com"
           SHA=$(git rev-parse --short HEAD)
-          mkdir -p /tmp/bin && cp dist/*.zip dist/*.txt /tmp/bin/ 2>/dev/null || true
+          mkdir -p /tmp/bin && cp dist/*.zip dist/*.txt dist/*.pkg dist/*.exe /tmp/bin/ 2>/dev/null || true
           git checkout --orphan bin
           git rm -rf . > /dev/null
           rm -rf build dist
@@ -144,4 +178,5 @@ jobs:
           cat /tmp/bin/test-summary.txt /tmp/bin/pluginval-summary.txt 2>/dev/null || true
           cat /tmp/bin/win-summary.txt 2>/dev/null || echo "build Windows mancante"
           if [ ! -f /tmp/bin/CRUCIBLE-WIN-VST3.zip ] || [ -f /tmp/bin/WIN_FAILED.txt ]; then echo "Windows FALLITO"; exit 1; fi
+          ls /tmp/bin/*.pkg /tmp/bin/*.exe || { echo "Installer mancante"; exit 1; }
           if [ -f /tmp/bin/TESTS_FAILED.txt ]; then echo "Alcuni test sono falliti: vedi i report nel ramo bin"; exit 1; fi

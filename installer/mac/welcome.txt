@@ -1,0 +1,7 @@
+CRUCIBLE by INFEED
+
+This installs CRUCIBLE as VST3 and Audio Unit in /Library/Audio/Plug-Ins. You don't need to move any file by hand, and installing a new version replaces the old one.
+
+Your own presets are kept.
+
+Close your DAW before continuing.
