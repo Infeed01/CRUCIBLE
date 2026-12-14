@@ -12,7 +12,7 @@ public:
     void resized() override { web.setBounds (getLocalBounds()); }
     void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff0c0d10)); }
 
-    static constexpr int baseW = 1280, baseH = 880;
+    static constexpr int baseW = 1580, baseH = 880;
 
 private:
     void timerCallback() override;

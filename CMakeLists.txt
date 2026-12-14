@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(CRUCIBLE VERSION 0.7.0)
+project(CRUCIBLE VERSION 0.8.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,7 +45,7 @@ juce_add_plugin(Crucible
 target_sources(Crucible PRIVATE Source/PluginProcessor.cpp Source/WebEditor.cpp)
 
 # interfaccia web incorporata nel plugin: funziona offline
-juce_add_binary_data(CrucibleUI SOURCES ui/index.html presets/factory.txt)
+juce_add_binary_data(CrucibleUI SOURCES ui/index.html ui/knob.webp ui/panel.webp ui/back.webp ui/logo.webp ui/art.webp presets/factory.txt)
 
 target_compile_definitions(Crucible PUBLIC
     JUCE_WEB_BROWSER=1
