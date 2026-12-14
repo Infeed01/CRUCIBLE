@@ -23,7 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     const juce::StringArray dists { "Tube", "Fold", "Hard Clip", "Diode", "Rectify", "Lo-Fi", "Harmonic", "Bias", "Melt" };
     const juce::StringArray filts { "Off", "LP 12", "Ladder 24", "Band", "High", "Notch", "Comb +", "Comb -", "Phaser", "Ring", "Vox" };
     const juce::StringArray poss { "Pre", "Loop", "Post" };
-    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift" };
+    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift", "TEMPER" };
     auto f = [&l] (const juce::String& id, const juce::String& name, NR range, float def) { l.add (std::make_unique<APF> (juce::ParameterID { id, 1 }, name, range, def)); };
     auto c = [&l] (const juce::String& id, const juce::String& name, const juce::StringArray& items, int def) { l.add (std::make_unique<APC> (juce::ParameterID { id, 1 }, name, items, def)); };
     auto b = [&l] (const juce::String& id, const juce::String& name, bool def) { l.add (std::make_unique<APB> (juce::ParameterID { id, 1 }, name, def)); };

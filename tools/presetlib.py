@@ -11,7 +11,7 @@ for m in re.finditer(r"CRUCIBLE_FILTER_IDS\(X, (\w)\)|CRUCIBLE_MOTION_IDS\(X, (\
     else: IDS.append(m.group(4))
 FORMS = ["EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random"]
 F = {n: i for i, n in enumerate(FORMS)}
-DEST = {n: i for i, n in enumerate(["Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift"])}
+DEST = {n: i for i, n in enumerate(["Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift", "TEMPER"])}
 SRC = {n: i for i, n in enumerate(["Off", "MOTION 1", "MOTION 2", "MOTION 3", "Pressure", "Slide", "Velocity", "Key", "Random", "Mod Wheel"])}
 FILT = {n: i for i, n in enumerate(["Off", "LP 12", "Ladder 24", "Band", "High", "Notch", "Comb +", "Comb -", "Phaser", "Ring", "Vox"])}
 DIST = {n: i for i, n in enumerate(["Tube", "Fold", "Hard Clip", "Diode", "Rectify", "Lo-Fi", "Harmonic", "Bias", "Melt"])}

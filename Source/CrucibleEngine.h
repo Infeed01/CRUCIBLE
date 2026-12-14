@@ -27,7 +27,7 @@ enum DistType { kTube = 0, kFold, kClip, kDiode, kRectify, kLoFi, kHarmonic, kBi
 enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren, kMotionLfo, kMotionRandom, kMotionPoints };
 enum LfoShape { kLfoSine = 0, kLfoTriangle, kLfoSawUp, kLfoSawDown, kLfoSquare };
 constexpr int kMaxPoints = 32;
-enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kNumDests };
+enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kDestTemper, kNumDests };
 
 // MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
 // matrice di modulazione libera (stile Serum): sorgente -> destinazione, quantita
@@ -603,7 +603,8 @@ private:
         const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };
-        for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], sm.temper) / fs;
+        const double tp = s.mod[kDestTemper] != 0 ? clampd (sm.temper + s.mod[kDestTemper], 0.0, 1.0) : sm.temper;   // TEMPER modulabile
+        for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], tp) / fs;
         s.incC = s.freq / fs;
         s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutA]);
         s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutB]);
