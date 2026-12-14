@@ -76,7 +76,7 @@ jobs:
   mac:
     needs: win
     if: always()
-    runs-on: macos-15-intel
+    runs-on: macos-15   # Apple Silicon: i runner Intel non partono piu (14 dic); la build resta Universal
     steps:
       - uses: actions/checkout@v4
 
