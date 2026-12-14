@@ -176,8 +176,8 @@ public:
             const bool mutate = cat == CrucibleProcessor::kMutate;
             const auto base = proc.currentValues();
             CrucibleProcessor::Values best {}; double bestScore = -1.0e9;
-            static const int notes[seed::kNumCategories][3] = { { 66, -1, -1 }, { 66, -1, -1 }, { 33, -1, -1 }, { 57, 60, 64 }, { 69, -1, -1 }, { 57, -1, -1 } };
-            const double sr = 48000.0; const int hold = (! mutate && cat == seed::kPad) ? 43200 : 21600, total = hold + 7200;
+            static const int notes[seed::kNumCategories][3] = { { 66, -1, -1 }, { 66, -1, -1 }, { 33, -1, -1 }, { 57, 60, 64 }, { 69, -1, -1 }, { 57, -1, -1 }, { 48, -1, -1 }, { 54, -1, -1 } };
+            const double sr = 48000.0; const int hold = (! mutate && cat == seed::kPad) ? 43200 : (! mutate && cat == seed::kSequence) ? 76800 : 21600, total = hold + 7200;
             std::vector<float> L ((size_t) total), R ((size_t) total);
             for (int k = 0; k < 12 && ! threadShouldExit(); ++k)
             {
@@ -504,6 +504,30 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
             U (temper, 0.3, 1.0); PK (fTypeA, { 6, 7, 8, 9, 10 }); PK (m2Dest, { 1 }); PK (m2Form, { 2, 3, 5 }); U (m2Depth, -1.0, 1.0); PK (m2Rate, { 5, 6, 7 }); U (m2Accel, 0, 3);
             PK (unison, { 3, 4, 5 }); U (horde, 0.3, 1.0); U (forgeFeedback, 0, 0.6); S (att, 0.05); S (rel, 0.4);
         }
+    }
+    else if (cat == seed::kDrums)   // un colpo: cassa, rullante, charleston, clap, percussione metallica o zap
+    {
+        const int t = rng.nextInt (8);
+        S (forgeSend, 0); S (forgeLevel, 0); S (forgeToA, 0); S (levelB, 0); S (fmBA, 0); S (fbA, 0); S (unison, 1); S (sub, 0); S (core, 0); S (waveA, 0);
+        S (att, 0.001); S (sus, 0); S (rel, 0.04); U (heat, 0.2, 0.6);
+        if (t <= 1)      { S (ratioA, 0.5); S (levelA, 1); U (pEnvAmt, 28, 46); LG (pEnvTime, 0.05, 0.2); U (pEnvCurve, 0.7, 0.95); U (dec, 0.2, 0.9); PK (driveType, { 0, 1, 2, 3 }); U (drive, 1.0, 2.8); S (driveMix, 1); U (bite, 0, 0.7); U (sub, 0, 0.5); U (noise, 0, 0.12); S (noiseDec, 0.02); }
+        else if (t == 2) { S (ratioA, 1); U (levelA, 0.3, 0.8); U (pEnvAmt, 6, 14); S (pEnvTime, 0.05); U (noise, 0.6, 1.0); LG (noiseDec, 0.08, 0.25); U (dec, 0.2, 0.35); S (fTypeB, 4); S (fPosB, 2); LG (fCutB, 150, 600); S (fResB, 0.2); U (drive, 1, 2); S (driveType, 2); S (driveMix, 0.7); U (bite, 0.2, 0.8); }
+        else if (t == 3) { U (ratioA, 6, 12); U (levelA, 0, 0.2); U (fbA, 0.6, 1.0); S (noise, 1); LG (noiseDec, 0.02, 0.4); U (dec, 0.2, 0.6); S (fTypeB, 4); S (fPosB, 2); LG (fCutB, 5000, 9000); U (fResB, 0.2, 0.4); U (bite, 0.2, 0.6); }
+        else if (t == 4) { S (levelA, 0); S (noise, 1); LG (noiseDec, 0.1, 0.25); S (dec, 0.3); S (fTypeA, 3); S (fPosA, 2); LG (fCutA, 900, 2000); U (fResA, 0.3, 0.6); S (driveType, 2); U (drive, 1.8, 2.8); S (driveMix, 1); S (bite, 0.6); }
+        else if (t <= 6) { U (ratioA, 1, 4); S (levelA, 1); U (levelB, 0.5, 0.8); PK (ratioB, { 2.41, 3.17, 5.43, 7.83, 11.2 }); U (fmBA, 1, 4); LG (fmDecay, 0.02, 0.3); LG (dec, 0.05, 0.6); U (bite, 0, 1); PK (pEnvAmt, { 0, 0, 7, 12 }); S (pEnvTime, 0.03); U (noise, 0, 0.4); S (noiseDec, 0.03); }
+        else             { S (levelA, 1); U (pEnvAmt, 30, 48); LG (pEnvTime, 0.05, 0.15); S (pEnvCurve, 0.9); U (dec, 0.08, 0.2); U (levelB, 0.3, 0.6); PK (ratioB, { 1, 2, 3 }); U (fmBA, 1, 3); S (fmDecay, 0.06); S (driveType, 1); U (drive, 1.5, 2.5); S (driveMix, 1); }
+    }
+    else if (cat == seed::kSequence)   // tieni una nota: MOTION a sedicesimi sul filtro e/o sul timbro, piu un movimento lento
+    {
+        U (heat, 0.3, 0.7); PK (waveA, { 0, 1, 2 }); PK (ratioB, { 1, 2, 3, 4 }); U (levelA, 0.6, 0.9); U (levelB, 0, 0.4); U (fmBA, 0.5, 2.0); U (fbA, 0, 0.4); U (xA, 0, 0.6);
+        PK (forgeType, { 0, 1, 4, 7 }); U (forgeSend, 0.2, 0.6); U (forgeDrive, 1.5, 2.5); U (forgeLevel, 0.2, 0.6); U (forgeToA, 0, 0.5);
+        PK (fTypeA, { 1, 2, 2, 10 }); PK (fPosA, { 0, 2 }); LG (fCutA, 400, 2500); U (fResA, 0.3, 0.85); S (fMixA, 1); S (fKeyA, 0.4);
+        PK (driveType, { 0, 2, 3, 6 }); U (drive, 1.0, 2.5); U (driveMix, 0.4, 1.0); PK (unison, { 1, 1, 2, 3 }); U (detune, 6, 14); S (dec, 0.5); S (sus, 0.8); S (rel, 0.08);
+        const int k = rng.nextInt (4);   // 0-1 filtro, 2 timbro, 3 entrambi
+        if (k != 2) { PK (m1Form, { 12, 11, 11 }); S (m1Dest, 9); v[(size_t) m1Depth] = (float) ((rng.nextBool() ? -1 : 1) * (0.5 + 0.4 * rng.nextDouble())); PK (m1Rate, { 1, 1, 2 }); S (m1Retrig, 1); U (m1Shape, 0.3, 0.7); }
+        if (k >= 2) { PK (m2Form, { 0, 13, 1 }); PK (m2Dest, { 3, 4 }); U (m2Depth, 0.5, 1.0); S (m2Rate, 1); S (m2Retrig, 0); }
+        if (k == 2) { S (m1Form, 12); S (m1Dest, 11); U (m1Depth, 0.3, 0.6); S (m1Rate, 1); }
+        PK (m3Form, { 9, 10, 8 }); PK (m3Dest, { 11, 9, 5 }); U (m3Depth, 0.2, 0.4); PK (m3Rate, { 5, 6 });
     }
     else if (cat == seed::kBass)
     {

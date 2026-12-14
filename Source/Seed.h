@@ -8,9 +8,9 @@
 
 namespace seed
 {
-enum Category { kScreech = 0, kLead, kBass, kPad, kPluck, kFx, kNumCategories };
+enum Category { kScreech = 0, kLead, kBass, kPad, kPluck, kFx, kDrums, kSequence, kNumCategories };
 
-struct Features { bool valid = false; double rms = 0, crest = 0, flatness = 0, centroid = 0, low = 0, high = 0; };
+struct Features { bool valid = false; double rms = 0, crest = 0, flatness = 0, centroid = 0, low = 0, high = 0, mov = 0; };   // mov: quanto cambia il volume da un pezzetto all'altro (sequenze)
 
 inline void fft (std::vector<std::complex<double>>& a)
 {
@@ -29,6 +29,12 @@ inline Features analyze (const float* x, int n, double sr)
     for (int i = 0; i < n; ++i) { if (! std::isfinite (x[i])) return f; sum += (double) x[i] * x[i]; pk = std::max (pk, (double) std::abs (x[i])); }
     f.rms = std::sqrt (sum / std::max (1, n)); if (f.rms < 1e-4) return f;
     f.crest = pk / f.rms;
+    {   // movimento: variazione del volume su finestre di 25 ms (una sequenza a sedicesimi cambia molto, una nota tenuta poco)
+        const int W = (int) (0.025 * sr); std::vector<double> e;
+        for (int s0 = 0; s0 + W <= n; s0 += W) { double a = 0; for (int i = 0; i < W; ++i) a += (double) x[s0 + i] * x[s0 + i]; e.push_back (std::sqrt (a / W)); }
+        double m = 0, d = 0; for (double v : e) m += v; m /= std::max<size_t> (1, e.size()); for (double v : e) d += (v - m) * (v - m);
+        f.mov = m > 0 ? std::sqrt (d / std::max<size_t> (1, e.size())) / m : 0;
+    }
     const int N = 2048; std::vector<double> flats, cents; double eLow = 0, eHigh = 0, eAll = 0;
     std::vector<std::complex<double>> buf ((size_t) N);
     for (int start = 0; start + N <= n; start += N / 2)
@@ -71,6 +77,8 @@ inline double ruleScore (const Features& f, int cat)
         case kBass:    noisy (0.0005, 0.02, 3); bright (50, 600, 2); band (f.low, 0.2, 0.95, 3); band (f.high, 0.0, 0.02, 2); break;
         case kPad:     noisy (0.00001, 0.01, 3); bright (200, 2500, 2); band (f.high, 0.0, 0.03, 2); break;
         case kPluck:   noisy (0.000001, 0.005, 3); bright (300, 4000, 2); band (f.high, 0.0, 0.04, 2); break;
+        case kDrums:   band (f.crest, 3.5, 60.0, 2); band (f.rms, 0.01, 0.3, 2); break;   // colpo: picco alto rispetto alla media
+        case kSequence: noisy (0.0005, 0.06, 2); bright (180, 5000, 1); band (f.mov, 0.3, 3.0, 3); band (f.rms, 0.02, 0.35, 2); break;
         default: break;
     }
     return s;
