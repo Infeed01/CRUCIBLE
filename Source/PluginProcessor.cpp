@@ -579,23 +579,23 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     {
         const int c = juce::jlimit (0, (int) seed::kNumCategories - 1, cat);
         auto chance = [&] (std::initializer_list<double> pr) { return rng.nextDouble() < *(pr.begin() + c); };
-        if (chance ({ .6, .5, .1, .9, .6, .9, .35, .4 }))
+        if (chance ({ .8, .9, 0, 1, .9, 1, .3, .6 }))   // riverbero: quasi sempre su lead, pluck, pad, FX; mai sul basso
         {
             S (rvOn, 1); PK (rvType, { 0, 1, 2, 3, 4, 5, 6 }); U (rvSize, .3, .9); U (rvDecay, .3, .8); U (rvTone, .3, .8); LG (rvLowCut, 150, 400);
-            if (c == seed::kPad || c == seed::kFx) U (rvMix, .3, .5); else U (rvMix, .12, .3);
+            if (c == seed::kPad || c == seed::kFx) U (rvMix, .3, .5); else if (c == seed::kDrums) { U (rvMix, .08, .18); U (rvSize, .15, .4); U (rvDecay, .15, .4); } else U (rvMix, .12, .3);
             if (rng.nextDouble() < .5) { U (rvDuck, .3, .8); U (rvDuckRel, .15, .5); }
         }
-        if (chance ({ .4, .5, .05, .3, .6, .5, .15, .5 }))
+        if (chance ({ .5, .75, 0, .4, .8, .7, .1, .6 }))   // delay: spesso su lead, pluck, FX; mai sul basso
         {
             S (ecOn, 1); PK (ecRate, { 1, 2, 3 }); U (ecMix, .15, .35); U (ecFeedback, .3, .6); U (ecBurn, 0, .5); U (ecTone, .3, .8); PK (ecPing, { 0, 1 });
             if (rng.nextDouble() < .6) { U (ecDuck, .4, .8); U (ecDuckRel, .1, .4); }
         }
-        if (chance ({ .25, .25, .4, .15, .2, .25, .4, .25 })) { S (sqOn, 1); U (sqAmt, .3, .7); U (sqSpeed, .3, .7); U (sqBright, -.3, .3); }
-        if (chance ({ .25, .15, .05, .15, .1, .4, .1, .15 })) { S (shOn, 1); v[(size_t) shHz] = (float) ((rng.nextBool() ? -1 : 1) * std::exp (std::log (30.0) + rng.nextDouble() * (std::log (400.0) - std::log (30.0)))); U (shMix, .3, .6); U (shSpread, 0, 1); }
+        if (chance ({ .25, .25, .5, .15, .2, .25, .4, .25 })) { S (sqOn, 1); U (sqAmt, .3, .7); U (sqSpeed, .3, .7); U (sqBright, -.3, .3); }
+        if (chance ({ .25, .15, 0, .15, .1, .4, .1, .15 })) { S (shOn, 1); v[(size_t) shHz] = (float) ((rng.nextBool() ? -1 : 1) * std::exp (std::log (30.0) + rng.nextDouble() * (std::log (400.0) - std::log (30.0)))); U (shMix, .3, .6); U (shSpread, 0, 1); }
         if (chance ({ .08, .08, .1, .05, .05, .2, .1, .5 })) { S (chOn, 1); PK (chPattern, { 0xB6DB, 0xEEEE, 0xAAAA, 0xDB6D, 0xEFEF, 0x5555, 0xD6B5 }); S (chRate, 1); U (chDepth, .7, 1); U (chSmooth, .05, .3); }
-        if (chance ({ .2, .4, .05, .5, .3, .3, .1, .4 })) { S (wdOn, 1); U (wdAmt, .3, .8); U (wdRate, .2, .6); }
-        if (chance ({ .15, .1, .05, .2, .2, .3, .3, .15 })) { S (rsOn, 1); PK (rsMat, { 0, 1, 2, 3 }); PK (rsTune, { 0, 0, 7, 12, -12 }); U (rsDecay, .3, .7); U (rsBright, .3, .8); U (rsMix, .2, .45); }
-        if (chance ({ .25, .2, .4, .05, .1, .25, .5, .25 })) { S (clOn, 1); U (clDrive, 3, 8); U (clHard, .2, .6); }
+        if (chance ({ .2, .4, 0, .5, .3, .3, .1, .4 })) { S (wdOn, 1); U (wdAmt, .3, .8); U (wdRate, .2, .6); }
+        if (chance ({ .15, .1, 0, .2, .2, .3, .3, .15 })) { S (rsOn, 1); PK (rsMat, { 0, 1, 2, 3 }); PK (rsTune, { 0, 0, 7, 12, -12 }); U (rsDecay, .3, .7); U (rsBright, .3, .8); U (rsMix, .2, .45); }
+        if (chance ({ .25, .2, .5, .05, .1, .25, .5, .25 })) { S (clOn, 1); U (clDrive, 3, 8); U (clHard, .2, .6); }
     }
     return v;
 }
