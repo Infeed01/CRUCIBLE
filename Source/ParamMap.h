@@ -23,7 +23,7 @@
     CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
     X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
     CRUCIBLE_MATRIX_IDS(X, 1) CRUCIBLE_MATRIX_IDS(X, 2) CRUCIBLE_MATRIX_IDS(X, 3) CRUCIBLE_MATRIX_IDS(X, 4) CRUCIBLE_MATRIX_IDS(X, 5) CRUCIBLE_MATRIX_IDS(X, 6) CRUCIBLE_MATRIX_IDS(X, 7) CRUCIBLE_MATRIX_IDS(X, 8) \
-    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(rsOn) X(rsTune) X(rsMat) X(rsDecay) X(rsBright) X(rsMix) X(rsLink) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows) X(quality)
+    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(rsOn) X(rsTune) X(rsMat) X(rsDecay) X(rsBright) X(rsMix) X(rsLink) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows) X(klSrc) X(klSens) X(quality)
 
 namespace pid
 {
@@ -158,7 +158,7 @@ inline crucible::FxParams fxFromValues (const float* v, const int* order)
     q.wdOn = on (pid::wdOn); q.wdAmt = d (pid::wdAmt); q.wdRate = d (pid::wdRate); q.wdLink = d (pid::wdLink);
     q.rsOn = on (pid::rsOn); q.rsTune = d (pid::rsTune); q.rsMat = (int) std::lround (d (pid::rsMat)); q.rsDecay = d (pid::rsDecay); q.rsBright = d (pid::rsBright); q.rsMix = d (pid::rsMix); q.rsLink = d (pid::rsLink);
     q.clOn = on (pid::clOn); q.clDrive = d (pid::clDrive); q.clHard = d (pid::clHard); q.clLink = d (pid::clLink);
-    q.klOn = on (pid::klOn); q.klDepth = d (pid::klDepth); q.klRel = d (pid::klRel); q.klLows = d (pid::klLows);
+    q.klOn = on (pid::klOn); q.klDepth = d (pid::klDepth); q.klRel = d (pid::klRel); q.klLows = d (pid::klLows); q.klSrc = (int) std::lround (d (pid::klSrc)); q.klSens = d (pid::klSens);
     return q;
 }
 

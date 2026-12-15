@@ -20,7 +20,7 @@ struct FxParams
     bool wdOn = false; double wdAmt = 0.5, wdRate = 0.4, wdLink = 0;
     bool rsOn = false; double rsTune = 0, rsDecay = 0.5, rsBright = 0.5, rsMix = 0.4, rsLink = 0; int rsMat = 1; double rsHz = 110;   // rsHz: nota suonata (la passa il plugin)
     bool clOn = false; double clDrive = 6, clHard = 0.3, clLink = 0;
-    bool klOn = false; double klDepth = 0.8, klRel = 0.15, klLows = 0;
+    bool klOn = false; double klDepth = 0.8, klRel = 0.15, klLows = 0; int klSrc = 0; double klSens = 0.35;   // klSrc: 0 = a tempo, 1 = sidechain
 };
 
 class Fx
@@ -56,7 +56,7 @@ public:
         for (auto& b : preBuf) std::fill (b.begin(), b.end(), 0.0f);
         for (auto& b : wideBuf) std::fill (b.begin(), b.end(), 0.0f);
         for (auto& ch : rsBuf) for (auto& b : ch) std::fill (b.begin(), b.end(), 0.0f);
-        for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); klLp[c].reset(); wideHp[c].reset(); rvHp[c] = 0; ecLp[c] = ecHp[c] = 0; }
+        for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); klLp[c].reset(); scEnv = 0; wideHp[c].reset(); rvHp[c] = 0; ecLp[c] = ecHp[c] = 0; }
         for (auto& e : sqEnv) e = 1e-3;
         sqIn = sqOut = 1e-4; sqMake = 1;
         std::memset (hil, 0, sizeof (hil)); hilDelay[0] = hilDelay[1] = 0; shPhase = 0;
@@ -67,8 +67,12 @@ public:
     }
     void setParams (const FxParams& np) noexcept { p = np; }
     // se l'host suona passa la posizione in battiti dell'inizio del blocco, altrimenti un numero negativo
-    void process (float* L, float* R, int n, double hostBeats) noexcept
+    // scL/scR: il segnale di sidechain (la cassa), se l'host lo manda; altrimenti nullptr
+    void process (float* L, float* R, int n, double hostBeats, const float* scL = nullptr, const float* scR = nullptr) noexcept
     {
+        const bool useSc = p.klSrc == 1;   // in SIDECHAIN senza segnale dall'host non c'e duck (non si torna al tempo di nascosto)
+        // SENS: a che livello della cassa il duck e completo (da 0 dB a -36 dB)
+        const double scGain = std::pow (10.0, 36.0 * p.klSens / 20.0), scAtt = 1 - std::exp (-1.0 / (0.001 * sr)), scRel = std::exp (-1.0 / (std::max (0.02, p.klRel) * sr));
         if (hostBeats >= 0) beats = hostBeats;
         const double dBeat = p.bpm / 60.0 / sr;
         for (int i = 0; i < n; ++i)
@@ -87,7 +91,12 @@ public:
                     case kFxClip:   if (p.clOn) clip (l, r); break;
                     default: break;
                 }
-            if (p.klOn) kickLock (l, r);
+            if (useSc)
+            {   // inseguitore della cassa: sale in 1 ms, scende con RELEASE
+                const double in = scL == nullptr ? 0.0 : std::min (1.0, scGain * std::max (std::abs ((double) scL[i]), std::abs ((double) (scR ? scR[i] : scL[i]))));
+                scEnv = in > scEnv ? scEnv + (in - scEnv) * scAtt : std::max (in, scEnv * scRel);
+            }
+            if (p.klOn) kickLock (l, r, useSc);
             L[i] = (float) l; R[i] = (float) r;
             beats += dBeat;
         }
@@ -325,10 +334,11 @@ private:
 
     // ---- KICK LOCK: abbassa il suono a ogni quarto e lo fa risalire (per stare sotto il kick senza sidechain)
     Biquad klLp[2];
-    void kickLock (double& l, double& r) noexcept
+    double scEnv = 0;
+    void kickLock (double& l, double& r, bool useSc) noexcept
     {
         const double sinceBeat = (beats - ffloor (beats)) * 60.0 / p.bpm;
-        const double e2 = sinceBeat < 0.002 ? sinceBeat / 0.002 : std::exp (-(sinceBeat - 0.002) / std::max (0.02, p.klRel));
+        const double e2 = useSc ? scEnv : (sinceBeat < 0.002 ? sinceBeat / 0.002 : std::exp (-(sinceBeat - 0.002) / std::max (0.02, p.klRel)));
         const double gLow = 1 - p.klDepth * e2, gHigh = 1 - p.klDepth * e2 * (1 - p.klLows);
         const double lowL = klLp[0].tick (l), lowR = klLp[1].tick (r);
         l = lowL * gLow + (l - lowL) * gHigh; r = lowR * gLow + (r - lowR) * gHigh;

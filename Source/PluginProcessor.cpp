@@ -150,6 +150,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("rsDecay", "Resonator Decay", unit, 0.5f); f ("rsBright", "Resonator Bright", unit, 0.5f); f ("rsMix", "Resonator Mix", unit, 0.4f); f ("rsLink", "Resonator HEAT Link", unit, 0.0f);
     b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
     b ("klOn", "Kick Lock On", false); f ("klDepth", "Kick Lock Depth", unit, 0.8f); f ("klRel", "Kick Lock Release", logRange (0.03f, 0.6f, 0.15f), 0.15f); f ("klLows", "Kick Lock Lows Only", unit, 0.0f);
+    c ("klSrc", "Kick Lock Source", juce::StringArray { "Tempo", "Sidechain" }, 0); f ("klSens", "Kick Lock Sensitivity", unit, 0.35f);
     c ("quality", "Quality", juce::StringArray { "Eco", "High" }, 1);   // Eco: meta sovracampionamento, circa meta CPU; in export si usa sempre High
     return l;
 }
@@ -212,7 +213,7 @@ private:
 };
 
 CrucibleProcessor::CrucibleProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (BusesProperties().withInput ("Sidechain", juce::AudioChannelSet::stereo(), true).withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "CRUCIBLE", createLayout())
 {
     for (int i = 0; i < pid::count; ++i)
@@ -249,7 +250,10 @@ CrucibleProcessor::~CrucibleProcessor()
 
 bool CrucibleProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    // uscita stereo; l'ingresso e solo il sidechain di KICK LOCK (spento, mono o stereo)
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
+    const auto in = layouts.getMainInputChannelSet();
+    return in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
 }
 
 CrucibleProcessor::Values CrucibleProcessor::currentValues() const
@@ -294,8 +298,9 @@ void CrucibleProcessor::getFxOrder (int* order) const
     for (int i = 0; i < crucible::kNumFx; ++i) order[i] = fxOrder[i].load();
 }
 
-void CrucibleProcessor::prepareToPlay (double sampleRate, int)
+void CrucibleProcessor::prepareToPlay (double sampleRate, int blockSize)
 {
+    for (auto& b : scBuf) b.assign ((size_t) juce::jmax (8192, blockSize), 0.0f);
     fx.prepare (sampleRate);
     engine.setParams (buildParams (currentValues()));
     engine.prepare (sampleRate, isNonRealtime() ? 1 : (int) std::lround (raws[(size_t) pid::quality]->load()));
@@ -305,6 +310,24 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
+    // sidechain (la cassa): l'ingresso arriva negli stessi canali dell'uscita, quindi si copia prima di azzerare
+    bool haveSc = false;
+    if (getBusCount (true) > 0 && n > 0 && n <= (int) scBuf[0].size())
+    {
+        const int inCh = getChannelCountOfBus (true, 0);
+        if (inCh > 0 && buffer.getNumChannels() >= inCh)
+        {
+            float pk = 0;
+            for (int c = 0; c < 2; ++c)
+            {
+                const float* src = buffer.getReadPointer (juce::jmin (c, inCh - 1));
+                std::copy (src, src + n, scBuf[(size_t) c].begin());
+                for (int i = 0; i < n; ++i) pk = juce::jmax (pk, std::abs (src[i]));
+            }
+            haveSc = true; scLevel.store (juce::jmax (pk, scLevel.load (std::memory_order_relaxed) * 0.9f), std::memory_order_relaxed);
+        }
+    }
+    if (! haveSc) scLevel.store (0.0f, std::memory_order_relaxed);
     buffer.clear();
     if (buffer.getNumChannels() < 2 || n == 0) { midi.clear(); return; }
     const auto vals = currentValues();
@@ -346,7 +369,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     fxp.ecMix = juce::jlimit (0.0, 1.0, fxp.ecMix + engine.fxMod (0)); fxp.rvMix = juce::jlimit (0.0, 1.0, fxp.rvMix + engine.fxMod (1));
     fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3); fxp.rsHz = engine.leadHz();
     fx.setParams (fxp);
-    fx.process (L, R, n, hostBeats);
+    fx.process (L, R, n, hostBeats, haveSc ? scBuf[0].data() : nullptr, haveSc ? scBuf[1].data() : nullptr);
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
     scopePos.store (w, std::memory_order_release);
@@ -575,7 +598,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     // EFFETTI: anche loro nuovi a ogni SEED (chiesto da Matteo, 15 dic). Probabilita' per tipo di suono:
     // ordine: Screech Lead Bass Pad Pluck FX Drums Sequence. KICK LOCK resta com'e' (dipende dalla traccia, non dal suono).
     for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = params[(size_t) i]->convertFrom0to1 (params[(size_t) i]->getDefaultValue());
-    for (pid::Id keep : { klOn, klDepth, klRel, klLows }) v[(size_t) keep] = cur[(size_t) keep];
+    for (pid::Id keep : { klOn, klDepth, klRel, klLows, klSrc, klSens }) v[(size_t) keep] = cur[(size_t) keep];
     {
         const int c = juce::jlimit (0, (int) seed::kNumCategories - 1, cat);
         auto chance = [&] (std::initializer_list<double> pr) { return rng.nextDouble() < *(pr.begin() + c); };

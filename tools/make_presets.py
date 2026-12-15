@@ -20,7 +20,7 @@ DEF = dict(heat=.5, temper=0, waveA=0, ratioA=1, fineA=0, levelA=.7, xA=0, yA=0,
            sqOn=0, sqAmt=.5, sqSpeed=.5, sqBright=0, sqLink=0, shOn=0, shHz=50, shMix=1, shSpread=0, shLink=0, chOn=0, chPattern=0xB6DB, chDepth=1, chSmooth=.2, chRate=1, chLink=0,
            ecOn=0, ecRate=2, ecFeedback=.45, ecBurn=.2, ecTone=.6, ecMix=.3, ecDuck=0, ecDuckRel=.3, ecPing=1, ecLink=0,
            rvOn=0, rvType=5, rvSize=.5, rvDecay=.5, rvPre=.02, rvTone=.6, rvLowCut=200, rvMix=.3, rvDuck=0, rvDuckRel=.3, rvLink=0,
-           wdOn=0, wdAmt=.5, wdRate=.4, wdLink=0, rsOn=0, rsTune=0, rsMat=1, rsDecay=.5, rsBright=.5, rsMix=.4, rsLink=0, clOn=0, clDrive=6, clHard=.3, clLink=0, klOn=0, klDepth=.8, klRel=.15, klLows=0, quality=1)
+           wdOn=0, wdAmt=.5, wdRate=.4, wdLink=0, rsOn=0, rsTune=0, rsMat=1, rsDecay=.5, rsBright=.5, rsMix=.4, rsLink=0, clOn=0, clDrive=6, clHard=.3, clLink=0, klOn=0, klDepth=.8, klRel=.15, klLows=0, klSrc=0, klSens=.35, quality=1)
 for s in "AB":
     DEF.update({"fType"+s: 0, "fPos"+s: 0 if s == "A" else 2, "fCut"+s: 1000 if s == "A" else 4000, "fRes"+s: .4, "fDrive"+s: 1, "fEnv"+s: 0, "fDecay"+s: .15, "fKey"+s: .5, "fFm"+s: 0, "fMix"+s: 1})
 for i in (1, 2, 3):

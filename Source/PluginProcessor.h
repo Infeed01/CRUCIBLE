@@ -7,7 +7,7 @@
 #include <array>
 #include <atomic>
 
-class CrucibleProcessor : public juce::AudioProcessor
+class CrucibleProcessor : public juce::AudioProcessor, public juce::VST3ClientExtensions
 {
 public:
     using Values = std::array<float, pid::count>;   // valori "veri" (non normalizzati) di tutti i parametri
@@ -18,6 +18,7 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    bool getPluginHasMainInput() const override { return false; }   // VST3: l'ingresso e un sidechain, non un ingresso principale
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -47,6 +48,8 @@ public:
     std::array<std::atomic<float>, kScope> scope {};
     std::atomic<int> scopePos { 0 }, voiceCount { 0 }, strandCount { 0 };
     std::atomic<double> currentBpm { 120.0 };
+    std::atomic<float> scLevel { 0.0f };   // picco del sidechain che arriva dall'host (per l'interfaccia)
+    std::array<std::vector<float>, 2> scBuf;
 
     // MOTION disegnati a mano (forma "Custom")
     void setMotionData (int slot, const MotionData&);
