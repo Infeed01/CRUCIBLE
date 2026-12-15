@@ -103,7 +103,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);
     f ("horde", "HORDE", NR (0.0f, 1.0f), 0.0f);
 
-    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random" };
+    const juce::StringArray forms { "EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random", "Scream steps", "Stutter steps", "Fifth steps", "Gallop steps", "Riser steps" };
     const juce::StringArray rates { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars" };
     for (int i = 1; i <= 3; ++i)
     {
@@ -487,7 +487,7 @@ void CrucibleProcessor::applyValues (const Values& v)
 {
     for (int i = 0; i < pid::count; ++i)
     {
-        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::quality || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || (i >= (int) pid::mx1Src && i <= (int) pid::mx8Amt) || i >= (int) pid::sqOn) continue;   // SEED non tocca volume, espressione ed effetti
+        if (i == pid::out || i == pid::bendRange || i == pid::mpe || i == pid::quality || i == pid::pressDest || i == pid::pressAmt || i == pid::slideDest || i == pid::slideAmt || (i >= (int) pid::mx1Src && i <= (int) pid::mx8Amt)) continue;   // SEED non tocca volume, espressione e matrice (dal 0.9.4 cambia anche gli effetti)
         auto* r = params[(size_t) i]; if (r == nullptr) continue;
         const float nv = r->convertTo0to1 (v[(size_t) i]);
         if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
@@ -572,7 +572,31 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     const auto cur = currentValues();
     for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt, quality }) v[(size_t) keep] = cur[(size_t) keep];
     for (int i = (int) mx1Src; i <= (int) mx8Amt; ++i) v[(size_t) i] = cur[(size_t) i];   // la matrice resta: sono le tue mappature (mod wheel, pressione...)
-    for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = cur[(size_t) i];
+    // EFFETTI: anche loro nuovi a ogni SEED (chiesto da Matteo, 15 dic). Probabilita' per tipo di suono:
+    // ordine: Screech Lead Bass Pad Pluck FX Drums Sequence. KICK LOCK resta com'e' (dipende dalla traccia, non dal suono).
+    for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = params[(size_t) i]->convertFrom0to1 (params[(size_t) i]->getDefaultValue());
+    for (pid::Id keep : { klOn, klDepth, klRel, klLows }) v[(size_t) keep] = cur[(size_t) keep];
+    {
+        const int c = juce::jlimit (0, (int) seed::kNumCategories - 1, cat);
+        auto chance = [&] (std::initializer_list<double> pr) { return rng.nextDouble() < *(pr.begin() + c); };
+        if (chance ({ .6, .5, .1, .9, .6, .9, .35, .4 }))
+        {
+            S (rvOn, 1); PK (rvType, { 0, 1, 2, 3, 4, 5, 6 }); U (rvSize, .3, .9); U (rvDecay, .3, .8); U (rvTone, .3, .8); LG (rvLowCut, 150, 400);
+            if (c == seed::kPad || c == seed::kFx) U (rvMix, .3, .5); else U (rvMix, .12, .3);
+            if (rng.nextDouble() < .5) { U (rvDuck, .3, .8); U (rvDuckRel, .15, .5); }
+        }
+        if (chance ({ .4, .5, .05, .3, .6, .5, .15, .5 }))
+        {
+            S (ecOn, 1); PK (ecRate, { 1, 2, 3 }); U (ecMix, .15, .35); U (ecFeedback, .3, .6); U (ecBurn, 0, .5); U (ecTone, .3, .8); PK (ecPing, { 0, 1 });
+            if (rng.nextDouble() < .6) { U (ecDuck, .4, .8); U (ecDuckRel, .1, .4); }
+        }
+        if (chance ({ .25, .25, .4, .15, .2, .25, .4, .25 })) { S (sqOn, 1); U (sqAmt, .3, .7); U (sqSpeed, .3, .7); U (sqBright, -.3, .3); }
+        if (chance ({ .25, .15, .05, .15, .1, .4, .1, .15 })) { S (shOn, 1); v[(size_t) shHz] = (float) ((rng.nextBool() ? -1 : 1) * std::exp (std::log (30.0) + rng.nextDouble() * (std::log (400.0) - std::log (30.0)))); U (shMix, .3, .6); U (shSpread, 0, 1); }
+        if (chance ({ .08, .08, .1, .05, .05, .2, .1, .5 })) { S (chOn, 1); PK (chPattern, { 0xB6DB, 0xEEEE, 0xAAAA, 0xDB6D, 0xEFEF, 0x5555, 0xD6B5 }); S (chRate, 1); U (chDepth, .7, 1); U (chSmooth, .05, .3); }
+        if (chance ({ .2, .4, .05, .5, .3, .3, .1, .4 })) { S (wdOn, 1); U (wdAmt, .3, .8); U (wdRate, .2, .6); }
+        if (chance ({ .15, .1, .05, .2, .2, .3, .3, .15 })) { S (rsOn, 1); PK (rsMat, { 0, 1, 2, 3 }); PK (rsTune, { 0, 0, 7, 12, -12 }); U (rsDecay, .3, .7); U (rsBright, .3, .8); U (rsMix, .2, .45); }
+        if (chance ({ .25, .2, .4, .05, .1, .25, .5, .25 })) { S (clOn, 1); U (clDrive, 3, 8); U (clHard, .2, .6); }
+    }
     return v;
 }
 

@@ -9,7 +9,7 @@ for m in re.finditer(r"CRUCIBLE_FILTER_IDS\(X, (\w)\)|CRUCIBLE_MOTION_IDS\(X, (\
     elif m.group(2): IDS += [m.group(2) + b for b in "Form Dest Depth Rate Var Shape Accel Retrig Loop".split()]
     elif m.group(3): IDS += ["mx" + m.group(3) + b for b in ("Src", "Dest", "Amt")]
     else: IDS.append(m.group(4))
-FORMS = ["EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random"]
+FORMS = ["EMO steps", "Octave steps", "Rise", "Dive", "Gesture", "Siren", "Custom", "Zap", "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random", "Scream steps", "Stutter steps", "Fifth steps", "Gallop steps", "Riser steps"]
 F = {n: i for i, n in enumerate(FORMS)}
 DEST = {n: i for i, n in enumerate(["Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift", "TEMPER"])}
 SRC = {n: i for i, n in enumerate(["Off", "MOTION 1", "MOTION 2", "MOTION 3", "Pressure", "Slide", "Velocity", "Key", "Random", "Mod Wheel"])}

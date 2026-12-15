@@ -48,6 +48,12 @@ struct MotionData
 inline constexpr double kEmo[16] = { 5.0, 5.25, 4.4, 4.65, 3.2, 2.87, 3.94, 3.94, 4.3, 1.91, 3.94, 3.94, 1.71, 2.87, 1.91, 1.91 }; // ottave, dallo screech di riferimento
 inline constexpr double kEmoSlide[16] = { 0.1, 1.0, 0.1, 1.0, 0.3, 0.1, 0.1, 0.1, 0.1, 0.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 };
 inline constexpr double kOct[8] = { 0.0, 1.0, 0.58, 1.58, 1.0, 2.0, 0.58, 0.0 };
+// forme a scalini in stile EMO steps (dal 0.9.4), in ottave come kEmo; forme 15-19
+inline constexpr double kSt0[16] = { 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 5, 4, 3, 2.5, 2, 1.5, 1, 0.5 }, kSt0S[16] = { 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3 };   // Scream steps
+inline constexpr double kSt1[16] = { 4, 1, 4, 1, 4.5, 1, 4.5, 1, 5, 1.5, 5, 1.5, 3, 1, 3, 1 }, kSt1S[16] = { 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08 };   // Stutter steps
+inline constexpr double kSt2[16] = { 0, 0.58, 1, 0.58, 1.58, 1, 2, 1.58, 0, 1, 0.58, 1.58, 1, 2, 2.58, 2 }, kSt2S[16] = { 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15 };   // Fifth steps
+inline constexpr double kSt3[16] = { 3, 3, 4.5, 3, 3, 4.5, 2, 2, 3.5, 2, 2, 3.5, 1, 1, 4, 1 }, kSt3S[16] = { 0.1, 0.1, 0.6, 0.1, 0.1, 0.6, 0.1, 0.1, 0.6, 0.1, 0.1, 0.6, 0.1, 0.1, 0.8, 0.1 };   // Gallop steps
+inline constexpr double kSt4[16] = { 0, 0, 0.5, 0.5, 1, 1, 1.5, 1.5, 2, 2, 2.5, 2.5, 3, 3.5, 4, 5 }, kSt4S[16] = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 };   // Riser steps
 inline constexpr double kUp[8] = { 0.0, 0.03, 0.1, 0.2, 0.35, 0.55, 0.78, 1.0 };
 inline constexpr double kGesture[8] = { 0.0, 0.9, 0.6, -0.3, 0.4, 1.0, 0.7, -0.8 };
 inline constexpr double kZap[8] = { 1.0, 0.52, 0.27, 0.14, 0.07, 0.03, 0.01, 0.0 };   // inviluppo: parte in alto e cade sul valore della nota
@@ -105,6 +111,11 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
             case 13: mo.kind = crucible::kMotionRandom; mo.smooth = false; break;                                 // S&H
             case 14: mo.kind = crucible::kMotionRandom; mo.smooth = true; break;                                  // Smooth Random
             case 7: mo.kind = crucible::kMotionCurve; for (int k = 0; k < 8; ++k) mo.pts[k] = kZap[k]; break;
+            case 15: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kSt0[k] / 6.0; mo.slide[k] = kSt0S[k]; } break;
+            case 16: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kSt1[k] / 6.0; mo.slide[k] = kSt1S[k]; } break;
+            case 17: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kSt2[k] / 6.0; mo.slide[k] = kSt2S[k]; } break;
+            case 18: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kSt3[k] / 6.0; mo.slide[k] = kSt3S[k]; } break;
+            case 19: mo.kind = crucible::kMotionSteps; mo.nSteps = 16; for (int k = 0; k < 16; ++k) { mo.steps[k] = kSt4[k] / 6.0; mo.slide[k] = kSt4S[k]; } break;
             default: // disegnato a mano
                 if (md[i].kind == 2 && md[i].np >= 2)
                 {
