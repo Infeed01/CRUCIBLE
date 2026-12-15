@@ -239,10 +239,10 @@ function build(init){
  $("#seed").onpointerenter=()=>HINT.t="SEED — generates 12 sounds of the chosen kind, listens to them and gives you the best one. It follows your taste once you have judged a few with KEEP and TRASH.";
  $("#keep").onpointerenter=()=>HINT.t="KEEP — tell SEED you like this sound. The more you judge, the more it follows your taste.";
  $("#trash").onpointerenter=()=>HINT.t="TRASH — tell SEED you do not like this sound, and get a new one.";
- $("#cat").onpointerenter=()=>HINT.t="Kind of sound SEED will look for.";
- for(const b of $$("#tabs button"))b.onclick=()=>{TAB=b.dataset.tab;$("#mid").style.display=TAB==="main"?"flex":"none";$("#bot").style.display=TAB==="main"?"flex":"none";$("#fxpage").style.display=TAB==="fx"?"grid":"none";$("#matrix").style.display=TAB==="matrix"?"flex":"none";$$("#tabs button").forEach(x=>x.classList.toggle("on",x===b));if(TAB==="matrix")HINT.t="MATRIX — who modulates whom. Thicker and brighter = more. The FORGE sits inside the FM: the oscillators feed it and it modulates A back."};
- setPresets(init.presets||window.DEMO_PRESETS||[],typeof init.preset==="number"?init.preset:-1);
- $("#psel").onchange=()=>loadPreset(+$("#psel").value);$("#pcat").onchange=()=>{PCAT=$("#pcat").value;setPresets(PRESETS,CURP);const ix=PRESETS.findIndex(p=>p.c===PCAT);if(PCAT&&(CURP<0||PRESETS[CURP].c!==PCAT)&&ix>=0)loadPreset(ix)};$("#pcat").onpointerenter=()=>HINT.t="Preset category: pick one to browse only those sounds with the arrows, or ALL.";$("#pprev").onclick=()=>stepPreset(-1);$("#pnext").onclick=()=>stepPreset(1);
+ $("#cat").onchange=uiSave;$("#cat").onpointerenter=()=>HINT.t="Kind of sound SEED will look for.";
+ for(const b of $$("#tabs button"))b.onclick=()=>{TAB=b.dataset.tab;setTimeout(uiSave,0);$("#mid").style.display=TAB==="main"?"flex":"none";$("#bot").style.display=TAB==="main"?"flex":"none";$("#fxpage").style.display=TAB==="fx"?"grid":"none";$("#matrix").style.display=TAB==="matrix"?"flex":"none";$$("#tabs button").forEach(x=>x.classList.toggle("on",x===b));if(TAB==="matrix")HINT.t="MATRIX — who modulates whom. Thicker and brighter = more. The FORGE sits inside the FM: the oscillators feed it and it modulates A back."};
+ setPresets(init.presets||window.DEMO_PRESETS||[],typeof init.preset==="number"?init.preset:-1);if(init.uis)uiLoad(init.uis);
+ $("#psel").onchange=()=>loadPreset(+$("#psel").value);$("#pcat").onchange=()=>{PCAT=$("#pcat").value;uiSave();setPresets(PRESETS,CURP);const ix=PRESETS.findIndex(p=>p.c===PCAT);if(PCAT&&(CURP<0||PRESETS[CURP].c!==PCAT)&&ix>=0)loadPreset(ix)};$("#pcat").onpointerenter=()=>HINT.t="Preset category: pick one to browse only those sounds with the arrows, or ALL.";$("#pprev").onclick=()=>stepPreset(-1);$("#pnext").onclick=()=>stepPreset(1);
  $("#psave").onclick=()=>{const i=$("#pname");i.style.display=i.style.display==="none"?"inline-block":"none";if(i.style.display!=="none")i.focus()};
  $("#pname").addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Enter"&&e.target.value.trim()){send({t:"savePreset",name:e.target.value.trim()});HINT.t=BE?"Preset saved in your user presets.":"Saving works inside the plugin (this is the preview).";e.target.value="";e.target.style.display="none"}});
  $("#psel").onpointerenter=()=>HINT.t="Presets: 108 factory sounds in 9 categories, then the ones you saved. SAVE stores the current sound with a name.";
@@ -258,9 +258,16 @@ function build(init){
  hint("heat")}
 let FXO=[0,1,2,3,4,5,6,7],TAB="main",PRESETS=[],CURP=-1;
 let PCAT="";
+// scelte della pagina da ritrovare quando il plugin si chiude e si riapre (il plugin le salva nel progetto)
+function uiSave(){if(!BE)return;try{send({t:"uistate",s:JSON.stringify({cat:+$("#cat").value,pcat:PCAT,tab:TAB,grid:ED.grid,snap:ED.snap})})}catch(e){}}
+function uiLoad(txt){let u;try{u=JSON.parse(txt||"{}")}catch(e){return}if(!u||typeof u!=="object")return;
+ if(u.cat!=null&&$("#cat").querySelector(`option[value="${u.cat}"]`))$("#cat").value=String(u.cat);
+ if(typeof u.grid==="number")ED.grid=u.grid;if(typeof u.snap==="boolean"){ED.snap=u.snap;$("#medsnap").classList.toggle("on",ED.snap)}
+ if(typeof u.pcat==="string"){PCAT=u.pcat;if(PRESETS.length)setPresets(PRESETS,CURP)}
+ if(u.tab){const b=$(`#tabs button[data-tab="${u.tab}"]`);if(b)b.click()}}
 function setPresets(list,cur){PRESETS=list;const s=$("#psel"),groups={};
  {const pc=$("#pcat"),cats=[...new Set(list.map(p=>p.c))],h='<option value="">ALL</option>'+cats.map(c=>`<option value="${c}">${c} (${list.filter(p=>p.c===c).length})</option>`).join("");if(pc.dataset.h!==h){pc.innerHTML=h;pc.dataset.h=h}pc.value=PCAT}
- list.forEach((p,i)=>{if(!PCAT||p.c===PCAT)(groups[p.c]=groups[p.c]||[]).push(`<option value="${i}">${p.n}</option>`)});
+ list.forEach((p,i)=>{if(!PCAT||p.c===PCAT||i===cur)(groups[p.c]=groups[p.c]||[]).push(`<option value="${i}">${p.n}</option>`)});
  s.innerHTML='<option value="-1">— preset —</option>'+Object.keys(groups).map(c=>`<optgroup label="${c}">${groups[c].join("")}</optgroup>`).join("");CURP=cur;s.value=String(cur)}
 function loadPreset(i){if(i<0||i>=PRESETS.length)return;CURP=i;$("#psel").value=String(i);if(BE)send({t:"preset",i});else{const v=PRESETS[i].v||{};for(const id in v){const p=PR[id];if(!p||id==="quality")continue;
    gesture(id,()=>setN(id,p.type==="choice"?v[id]/(p.choices.length-1):p.type==="bool"?v[id]:(v[id]-p.min)/(p.max-p.min)))}}pour();HINT.t=PRESETS[i].c+" · "+PRESETS[i].n}
@@ -368,10 +375,10 @@ function edInit(){const cv=$("#medc");
   if(to==="steps"&&c.kind!==0){const n=Math.min(16,ED.grid);const v=[];for(let k=0;k<n;k++)v.push(snapY(evalPts(c,(k+.5)/n),{shiftKey:false},true));c.kind=0;c.n=n;for(let k=0;k<16;k++){c.steps[k]=v[k%n];c.slide[k]=0}}
   else if(to==="curve"&&c.kind===0){const P=[];for(let k=0;k<c.n&&P.length<31;k++){P.push([k/c.n,c.steps[k],0]);if(k<c.n-1&&Math.abs(c.steps[k+1]-c.steps[k])>1e-6)P.push([(k+1)/c.n,c.steps[k],0])}P.push([1,c.steps[c.n-1],0]);setPts(c,P.slice(0,32))}
   edMode();edCommit();edEndGesture()};
- $("#medgrid").onchange=()=>{const v=+$("#medgrid").value;if(ED.c.kind===0){ED.c.n=Math.min(16,v);edCommit();edEndGesture()}else{ED.grid=v;edDraw()}edSyncGrid()};
+ $("#medgrid").onchange=()=>{const v=+$("#medgrid").value;if(ED.c.kind===0){ED.c.n=Math.min(16,v);edCommit();edEndGesture()}else{ED.grid=v;edDraw();uiSave()}edSyncGrid()};
  $("#medslide").onclick=()=>{ED.slide=!ED.slide;edSyncGrid();edMode();edDraw()};
  $("#medslclr").onclick=()=>{for(let k=0;k<16;k++)ED.c.slide[k]=0;edCommit();edEndGesture();HINT.t="All slides removed."};
- $("#medsnap").onclick=()=>{ED.snap=!ED.snap;$("#medsnap").classList.toggle("on",ED.snap)};
+ $("#medsnap").onclick=()=>{ED.snap=!ED.snap;$("#medsnap").classList.toggle("on",ED.snap);uiSave()};
  for(const b of $$("[data-tpl]"))b.onclick=()=>{setPts(ED.c,TPL[b.dataset.tpl]);edMode();edCommit();edEndGesture()};
  $("#medinv").onclick=()=>{const c=ED.c;if(c.kind===0)for(let k=0;k<16;k++)c.steps[k]=-c.steps[k];else for(let k=0;k<c.np;k++)c.py[k]=-c.py[k];edCommit();edEndGesture()};
  $("#medrev").onclick=()=>{const c=ED.c;if(c.kind===0){const s=c.steps.slice(0,c.n).reverse(),l=c.slide.slice(0,c.n).reverse();for(let k=0;k<c.n;k++){c.steps[k]=s[k];c.slide[k]=l[k]}}

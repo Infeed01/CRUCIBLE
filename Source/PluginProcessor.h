@@ -80,6 +80,13 @@ private:
     crucible::Engine engine;
     crucible::Fx fx;
     std::atomic<int> fxOrder[crucible::kNumFx];
+    // scelte della pagina che non sono parametri (categoria di SEED, categoria dei preset, pagina aperta, griglia...):
+    // la pagina le manda come testo JSON, qui si salvano con il progetto
+    juce::String getUiState() const { const juce::SpinLock::ScopedLockType l (uiLock); return uiState; }
+    void setUiState (const juce::String& s) { const juce::SpinLock::ScopedLockType l (uiLock); uiState = s; }
+private:
+    mutable juce::SpinLock uiLock; juce::String uiState;
+public:
     crucible::FxParams buildFx (const Values& v) const;
     std::array<std::atomic<float>*, pid::count> raws {};
     std::array<juce::RangedAudioParameter*, pid::count> params {};

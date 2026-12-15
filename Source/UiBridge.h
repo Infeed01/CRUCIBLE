@@ -47,6 +47,7 @@ public:
             lastSent[i] = r.getValue();
         }
         o->setProperty ("params", list);
+        o->setProperty ("uis", proc.getUiState());
         o->setProperty ("version", JucePlugin_VersionString);
         o->setProperty ("md", motionData());
         o->setProperty ("presets", presetList());
@@ -114,6 +115,7 @@ public:
     {
         const auto t = msg.getProperty ("t", "").toString();
         if (t == "mutate") { proc.requestMutate(); return; }
+        if (t == "uistate") { proc.setUiState (msg.getProperty ("s", "").toString()); return; }
         if (t == "preset") { proc.loadPreset ((int) msg.getProperty ("i", -1)); return; }
         if (t == "savePreset") { proc.saveUserPreset (msg.getProperty ("name", "").toString()); return; }
         if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }

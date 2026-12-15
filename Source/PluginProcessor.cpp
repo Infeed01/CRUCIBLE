@@ -405,12 +405,30 @@ std::unique_ptr<juce::XmlElement> CrucibleProcessor::stateXml()
 
 void CrucibleProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = stateXml()) copyXmlToBinary (*xml, destData);
+    if (auto xml = stateXml())
+    {
+        // solo nel progetto: le scelte della pagina e il nome del preset scelto, per ritrovarli quando si riapre
+        const auto u = getUiState(); if (u.isNotEmpty()) xml->setAttribute ("ui", u);
+        const int cp = currentPreset.load();
+        if (cp >= 0 && cp < (int) presets.size()) { xml->setAttribute ("presetName", presets[(size_t) cp].name); xml->setAttribute ("presetUser", presets[(size_t) cp].user ? 1 : 0); }
+        copyXmlToBinary (*xml, destData);
+    }
 }
 
 void CrucibleProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary (data, sizeInBytes)) restoreFromXml (*xml);
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
+        restoreFromXml (*xml);
+        if (xml->hasAttribute ("ui")) setUiState (xml->getStringAttribute ("ui"));
+        int found = -1;
+        if (xml->hasAttribute ("presetName"))
+        {
+            const auto nm = xml->getStringAttribute ("presetName"); const bool user = xml->getIntAttribute ("presetUser") != 0;
+            for (int i = 0; i < (int) presets.size(); ++i) if (presets[(size_t) i].name == nm && presets[(size_t) i].user == user) { found = i; break; }
+        }
+        currentPreset.store (found);
+    }
 }
 
 void CrucibleProcessor::restoreFromXml (const juce::XmlElement& xmlRef)
