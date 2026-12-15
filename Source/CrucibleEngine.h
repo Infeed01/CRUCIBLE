@@ -574,7 +574,7 @@ struct Strand
     }
 };
 
-struct Voice { bool active = false; int note = -1; uint64_t age = 0; bool held = false; };
+struct Voice { bool active = false; int note = -1; uint64_t age = 0; bool held = false; bool pedal = false; };   // pedal: tasto lasciato ma tenuto dal pedale sustain
 
 // ---------- motore ----------
 class Engine
@@ -611,7 +611,7 @@ public:
         int vi = -1; uint64_t oldest = UINT64_MAX;
         for (int i = 0; i < kMaxVoices; ++i) if (! voiceSounding (i)) { vi = i; break; }
         if (vi < 0) for (int i = 0; i < kMaxVoices; ++i) if (voices[i].age < oldest) { oldest = voices[i].age; vi = i; }
-        voices[vi].active = true; voices[vi].note = note; voices[vi].held = true; voices[vi].age = ++counter;
+        voices[vi].active = true; voices[vi].note = note; voices[vi].held = true; voices[vi].pedal = false; voices[vi].age = ++counter;
         const int U = std::max (1, std::min (kMaxUnison, p.unison));
         const double ug = 1.0 / std::sqrt ((double) U);
         for (int u = 0; u < kMaxUnison; ++u)
@@ -627,16 +627,24 @@ public:
             control (s);
         }
     }
+    // pedale sustain (CC 64): le note lasciate a pedale giu restano finche il pedale non si alza
+    void setSustain (bool down) noexcept
+    {
+        sustainDown = down;
+        if (! down) for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && voices[i].pedal) { voices[i].pedal = false; releaseVoice (i); }
+    }
+    void releaseVoice (int i) noexcept { for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (i * kMaxUnison + u)]; if (s.active) s.stage = 2; } }
     void noteOff (int note) noexcept
     {
         for (int i = 0; i < kMaxVoices; ++i)
             if (voices[i].active && voices[i].held && voices[i].note == note)
             {
                 voices[i].held = false;
+                if (sustainDown) { voices[i].pedal = true; continue; }
                 for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (i * kMaxUnison + u)]; if (s.active) s.stage = 2; }
             }
     }
-    void allNotesOff() noexcept { for (int n = 0; n < 128; ++n) noteOff (n); }
+    void allNotesOff() noexcept { setSustain (false); for (int n = 0; n < 128; ++n) noteOff (n); }
     // movimento dei MOTION destinato agli effetti (che sono globali): si prende dalla nota piu recente
     double fxMod (int k) const noexcept { return fxModOut[k & 3]; }
     // frequenza della nota piu recente (per il RESONATOR); resta l'ultima quando non suona niente
@@ -853,6 +861,7 @@ private:
     // ---- CORE e SUB per nota (una volta per nota invece che per ogni copia dell'unison)
     struct VoicePost { Biquad ch1[2], ch2[2], cl1[2], cl2[2], sh1[2], sh2[2]; };
     VoicePost vpost[kMaxVoices];
+    bool sustainDown = false;
     struct VoiceBuf { double A[2][kCtl], C[2][kCtl], S[2][kCtl], E[kCtl]; };
     VoiceBuf vbuf[kMaxVoices];
 

@@ -361,6 +361,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         else if (m.isChannelPressure()) engine.setPressure (m.getChannelPressureValue() / 127.0, ch);
         else if (m.isController() && m.getControllerNumber() == 74) engine.setSlide (m.getControllerValue() / 127.0, ch);
         else if (m.isController() && m.getControllerNumber() == 1) engine.setModWheel (m.getControllerValue() / 127.0);
+        else if (m.isController() && m.getControllerNumber() == 64) engine.setSustain (m.getControllerValue() >= 64);
         else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
     }
     if (pos < n) engine.render (L + pos, R + pos, n - pos);
@@ -370,6 +371,7 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3); fxp.rsHz = engine.leadHz();
     fx.setParams (fxp);
     fx.process (L, R, n, hostBeats, haveSc ? scBuf[0].data() : nullptr, haveSc ? scBuf[1].data() : nullptr);
+    for (int i = 0; i < n; ++i) { L[i] = crucible::Fx::safety (L[i]); R[i] = crucible::Fx::safety (R[i]); }
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
     scopePos.store (w, std::memory_order_release);
@@ -663,7 +665,14 @@ void CrucibleProcessor::loadPreset (int index)
     const auto& p = presets[(size_t) index];
     if (p.user)
     {
-        if (auto xml = juce::parseXML (p.file)) restoreFromXml (*xml);
+        if (auto xml = juce::parseXML (p.file))
+        {
+            // come per i preset di fabbrica: qualita, MPE e bend range sono scelte di lavoro, non del suono
+            float keep[3]; const pid::Id ids[3] = { pid::quality, pid::mpe, pid::bendRange };
+            for (int k = 0; k < 3; ++k) keep[k] = params[(size_t) ids[k]]->getValue();
+            restoreFromXml (*xml);
+            for (int k = 0; k < 3; ++k) params[(size_t) ids[k]]->setValueNotifyingHost (keep[k]);
+        }
     }
     else
     {
@@ -702,12 +711,28 @@ juce::File CrucibleProcessor::tasteFile() const
 void CrucibleProcessor::loadTaste()
 {
     const auto parsed = juce::JSON::parse (tasteFile());
-    auto read = [&parsed] (const char* key, std::vector<std::vector<float>>& dst)
+    auto read = [&parsed, this] (const char* key, std::vector<std::vector<float>>& dst)
     {
         if (auto* arr = parsed.getProperty (key, juce::var()).getArray())
             for (auto& item : *arr)
                 if (auto* vec = item.getArray())
-                    if (vec->size() == pid::count) { std::vector<float> one; for (auto& x : *vec) one.push_back ((float) (double) x); dst.push_back (std::move (one)); }
+                {
+                    // i valori sono salvati con l'elenco dei nomi ("ids"): un controllo nuovo prende il suo valore di base, i gusti restano
+                    std::vector<float> one ((size_t) pid::count);
+                    for (int i = 0; i < pid::count; ++i) one[(size_t) i] = params[(size_t) i]->getDefaultValue();
+                    juce::StringArray names;
+                    if (auto* ids = parsed.getProperty ("ids", juce::var()).getArray()) for (auto& n : *ids) names.add (n.toString());
+                    else
+                    {   // file vecchi senza nomi: l'elenco di allora si ricava togliendo i controlli aggiunti dopo
+                        for (int i = 0; i < pid::count; ++i) names.add (pid::names[i]);
+                        static const char* added[2][2] = { { "klSrc", "klSens" }, { "noise", "noiseDec" } };
+                        for (int g = 0; g < 2 && names.size() > vec->size(); ++g) for (auto* a : added[g]) names.removeString (a);
+                    }
+                    if (names.size() != vec->size()) continue;
+                    for (int k = 0; k < vec->size(); ++k)
+                        for (int i = 0; i < pid::count; ++i) if (names[k] == pid::names[i]) { one[(size_t) i] = (float) (double) vec->getReference (k); break; }
+                    dst.push_back (std::move (one));
+                }
     };
     const juce::ScopedLock sl (tasteLock);
     likes.clear(); dislikes.clear();
@@ -724,6 +749,7 @@ void CrucibleProcessor::saveTaste()
         for (auto& one : src) { juce::Array<juce::var> vec; for (float x : one) vec.add (std::round (x * 1000.0f) / 1000.0); arr.add (vec); }
         o->setProperty (key, arr);
     };
+    { juce::Array<juce::var> ids; for (int i = 0; i < pid::count; ++i) ids.add (juce::String (pid::names[i])); o->setProperty ("ids", ids); }
     { const juce::ScopedLock sl (tasteLock); write ("likes", likes); write ("dislikes", dislikes); }
     const auto file = tasteFile(); file.getParentDirectory().createDirectory();
     file.replaceWithText (juce::JSON::toString (juce::var (o), true));

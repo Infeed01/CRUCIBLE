@@ -332,6 +332,18 @@ private:
         l = f (l); r = f (r);
     }
 
+    public:
+    // ---- protezione in uscita: fino a +6 dB non tocca niente, sopra piega e non supera mai +12 dB; un valore non valido diventa silenzio
+    static float safety (float x) noexcept
+    {
+        if (! std::isfinite (x)) return 0.0f;
+        const float a = std::abs (x);
+        if (a <= 2.0f) return x;
+        const float y = 2.0f + 2.0f * (float) std::tanh ((a - 2.0f) * 0.5f);
+        return x < 0 ? -y : y;
+    }
+private:
+
     // ---- KICK LOCK: abbassa il suono a ogni quarto e lo fa risalire (per stare sotto il kick senza sidechain)
     Biquad klLp[2];
     double scEnv = 0;
