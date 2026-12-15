@@ -90,8 +90,13 @@ jobs:
           clang++ -std=c++17 -O2 -o /tmp/fxt tests/fx_test.cpp
           /tmp/fxt > dist/test-effetti.txt 2>&1; F=$?
           cat dist/test-effetti.txt
-          echo "MOTORE=$A EFFETTI=$F" | tee dist/test-summary.txt
-          if [ "$A" != "0" ] || [ "$F" != "0" ]; then touch dist/TESTS_FAILED.txt; fi
+          # il motore a due corsie deve dare lo stesso audio di quello a una corsia
+          clang++ -std=c++17 -O2 -o /tmp/r2 tools/engine_rnd.cpp
+          clang++ -std=c++17 -O2 -DCRUCIBLE_NO_SIMD -o /tmp/r1 tools/engine_rnd.cpp
+          /tmp/r2 /tmp/r2.raw 150 11; /tmp/r1 /tmp/r1.raw 150 11
+          cmp /tmp/r1.raw /tmp/r2.raw; C=$?
+          echo "MOTORE=$A EFFETTI=$F CORSIE=$C" | tee dist/test-summary.txt
+          if [ "$A" != "0" ] || [ "$F" != "0" ] || [ "$C" != "0" ]; then touch dist/TESTS_FAILED.txt; fi
 
       - name: "Configura (Universal, Apple Silicon + Intel)"
         run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0

@@ -309,6 +309,232 @@ inline double oscWave (int wave, double phase, double x, double y) noexcept
     return fastSinTurn (phase);
 }
 
+// ---------- calcolo a corsie: le stesse formule girano su un double (1 corsia) o su 2 double insieme (2 corsie, SIMD) ----------
+// Ogni corsia fa esattamente gli stessi conti, nello stesso ordine, della versione a una corsia: il suono e identico.
+#if ! defined (CRUCIBLE_NO_SIMD) && (defined (__clang__) || defined (__GNUC__)) && (defined (__SSE2__) || defined (__aarch64__))
+ #define CRUCIBLE_SIMD 1
+#else
+ #define CRUCIBLE_SIMD 0
+#endif
+} // namespace crucible
+#if CRUCIBLE_SIMD
+ #if defined (__SSE2__)
+  #include <emmintrin.h>
+ #else
+  #include <arm_neon.h>
+ #endif
+#endif
+namespace crucible
+{
+#if defined (__clang__) || defined (__GNUC__)
+ #define CRUCIBLE_INLINE inline __attribute__ ((always_inline))
+#else
+ #define CRUCIBLE_INLINE inline
+#endif
+namespace sd
+{
+template <class T> struct Lanes { static constexpr int n = 1; };
+inline double sel (bool m, double a, double b) noexcept { return m ? a : b; }
+inline bool all (bool m) noexcept { return m; }
+inline bool any (bool m) noexcept { return m; }
+inline double lane (double v, int) noexcept { return v; }
+inline void setLane (double& v, int, double x) noexcept { v = x; }
+inline double tfloor (double x) noexcept { return ffloor (x); }
+inline double tabs (double x) noexcept { return std::abs (x); }
+inline double tsqrt (double x) noexcept { return std::sqrt (x); }
+template <class T> inline T bcast (double x) noexcept { return x; }
+#if CRUCIBLE_SIMD
+typedef double v2d __attribute__ ((vector_size (16)));
+typedef long long v2i __attribute__ ((vector_size (16)));
+typedef decltype (v2d() < v2d()) v2m;   // tipo del risultato di un confronto (dipende dal compilatore)
+template <> struct Lanes<v2d> { static constexpr int n = 2; };
+inline v2d sel (v2m m, v2d a, v2d b) noexcept { return (v2d) (((v2i) a & (v2i) m) | ((v2i) b & ~(v2i) m)); }
+#if defined (__SSE2__)
+inline bool all (v2m m) noexcept { return _mm_movemask_pd ((__m128d) m) == 3; }
+inline bool any (v2m m) noexcept { return _mm_movemask_pd ((__m128d) m) != 0; }
+#else
+inline bool all (v2m m) noexcept { return vminvq_u32 ((uint32x4_t) m) != 0; }
+inline bool any (v2m m) noexcept { return vmaxvq_u32 ((uint32x4_t) m) != 0; }
+#endif
+inline double lane (v2d v, int l) noexcept { return v[l]; }
+inline void setLane (v2d& v, int l, double x) noexcept { v[l] = x; }
+template <> inline v2d bcast<v2d> (double x) noexcept { return v2d { x, x }; }
+inline v2d tabs (v2d x) noexcept { return (v2d) ((v2i) x & v2i { 0x7fffffffffffffffLL, 0x7fffffffffffffffLL }); }
+ #if defined (__SSE2__)
+inline v2d tsqrt (v2d x) noexcept { return (v2d) _mm_sqrt_pd ((__m128d) x); }
+inline v2d tfloor (v2d x) noexcept
+{
+    // con SSE2 la conversione veloce passa da interi a 32 bit: fuori da quel campo si fa una corsia alla volta
+    if (_mm_movemask_pd (_mm_cmpnlt_pd ((__m128d) tabs (x), _mm_set1_pd (2147483648.0))) != 0) return v2d { ffloor (x[0]), ffloor (x[1]) };
+    const v2d t = (v2d) _mm_cvtepi32_pd (_mm_cvttpd_epi32 ((__m128d) x));
+    return sel (t > x, t - 1.0, t);
+}
+ #else
+inline v2d tsqrt (v2d x) noexcept { return (v2d) vsqrtq_f64 ((float64x2_t) x); }
+inline v2d tfloor (v2d x) noexcept { const v2d t = __builtin_convertvector (__builtin_convertvector (x, v2i), v2d); return sel (t > x, t - 1.0, t); }
+ #endif
+#endif
+template <class T> struct PairOf { static T make (double a, double) noexcept { return a; } };   // carica due voci in una variabile a corsie (o la prima sola)
+inline void unpair (double v, double& a, double&, const bool* keep) noexcept { if (keep[0]) a = v; }
+#if CRUCIBLE_SIMD
+template <> struct PairOf<v2d> { static v2d make (double a, double b) noexcept { return v2d { a, b }; } };
+inline void unpair (v2d v, double& a, double& b, const bool* keep) noexcept { if (keep[0]) a = v[0]; if (keep[1]) b = v[1]; }
+#endif
+template <class T> inline T fromLanes (const double* a) noexcept { T v = bcast<T> (a[0]); for (int l = 1; l < Lanes<T>::n; ++l) setLane (v, l, a[l]); return v; }
+} // namespace sd
+
+template <class T> CRUCIBLE_INLINE T sinTurnT (T p) noexcept
+{
+    T x = p - sd::tfloor (p + 0.5);
+    x = sd::sel (x > 0.25, 0.5 - x, sd::sel (x < -0.25, -0.5 - x, x));
+    const T y = kTwoPi * x, y2 = y * y;
+    return y * (1.0 + y2 * (-1.0 / 6 + y2 * (1.0 / 120 + y2 * (-1.0 / 5040 + y2 * (1.0 / 362880)))));
+}
+template <class T> CRUCIBLE_INLINE T tanhT (T x) noexcept
+{
+    const T a = x * x;
+    const T r = x * (135135.0 + a * (17325.0 + a * (378.0 + a))) / (135135.0 + a * (62370.0 + a * (3150.0 + a * 28.0)));
+    return sd::sel (x > 4.6, sd::bcast<T> (1.0), sd::sel (x < -4.6, sd::bcast<T> (-1.0), r));
+}
+template <class T> CRUCIBLE_INLINE T oscXYT (T phase, T x, T y) noexcept
+{
+    const T p = phase - sd::tfloor (phase);
+    const auto m0 = (x < 1e-4) & (y < 1e-4);
+    if (sd::all (m0)) return sinTurnT (p);
+    // una divisione sola: prima si sceglie numeratore e denominatore del ramo giusto (stesso risultato)
+    const T d = 0.5 - 0.47 * x; const auto lo = p < d;
+    const T q = sd::sel (lo, 0.5 * p, 0.5 * (p - d)) / sd::sel (lo, d, 1.0 - d), w = sd::sel (lo, q, 0.5 + q);
+    const T base = sinTurnT (w);
+    const auto my = y < 1e-4;
+    T r = base;
+    if (! sd::all (my)) r = sd::sel (my, base, (1.0 - y) * base + y * (1.0 - p) * sinTurnT (w * (1.0 + 7.0 * y)) * 1.6);
+    if (sd::any (m0)) r = sd::sel (m0, sinTurnT (p), r);
+    return r;
+}
+template <class T> CRUCIBLE_INLINE T oscWaveT (int wave, T phase, T x, T y) noexcept
+{
+    if (wave == kSaw) { const T p = phase - sd::tfloor (phase); return 2.0 * p - 1.0; }
+    if (wave == kXY) return oscXYT (phase, x, y);
+    return sinTurnT (phase);
+}
+template <class T> CRUCIBLE_INLINE T distortT (DistState* const* ds, T x, T d, int type, double p, T fundTurn, double fs) noexcept
+{
+    const auto off = d < 1e-4;
+    if (sd::all (off)) return x;
+    T r, z;
+    switch (type)
+    {
+        case kFold:    r = sinTurnT (d * x / kTwoPi); break;
+        case kClip:    z = d * x; r = sd::sel (z > 1.0, sd::bcast<T> (1.0), sd::sel (z < -1.0, sd::bcast<T> (-1.0), z)); break;
+        case kDiode:   { z = d * x; const T t = tanhT (z); r = z / (1.0 + sd::tabs (z)) + 0.3 * tanhT (3.0 * z) * sd::tabs (t); break; }
+        case kRectify: z = tanhT (d * x); r = (1 - p) * z + p * (2.0 * sd::tabs (z) - 0.64); break;
+        case kLoFi:    // tiene un campione per un po: ogni corsia ha il suo contatore
+            r = x; for (int l = 0; l < sd::Lanes<T>::n; ++l) sd::setLane (r, l, distort (*ds[l], sd::lane (x, l), sd::lane (d, l), kLoFi, p, 0.0, fs));
+            return r;
+        case kHarmonic:
+        {
+            z = tanhT (0.8 * d * x); const T z2 = z * z;
+            const T T2 = 2.0 * z2 - 1.0, T3 = z * (4.0 * z2 - 3.0), T4 = 8.0 * z2 * z2 - 8.0 * z2 + 1.0, T5 = z * (16.0 * z2 * z2 - 20.0 * z2 + 5.0);
+            const double h2 = 0.8 * (1 - p), h3 = 0.8 * p, h4 = 0.3 * (1 - p), h5 = 0.3 * p;
+            r = (z + h2 * T2 + h3 * T3 + h4 * T4 + h5 * T5) / (1 + h2 + h3 + h4 + h5); break;
+        }
+        case kBias:
+        {
+            const double b = 0.8 * p; z = tanhT (d * (x + b)) - tanhT (d * b);
+            const double gt = 0.15 * p + 1e-6; const T ax = sd::tabs (x); r = sd::sel (ax < gt, z * (ax / gt), z); break;
+        }
+        case kMelt:
+        {
+            const T m = 0.5 + 0.5 * sinTurnT (fundTurn * (1 + ffloor (p * 3.99)));
+            r = (1.0 - m) * tanhT (d * x) + m * sinTurnT (1.3 * d * x / kTwoPi); break;
+        }
+        default:
+        {
+            const T t = tanhT (d * x);
+            r = p > 1e-4 ? (1 - p) * t + p * sinTurnT (d * x / kTwoPi) : t; break;
+        }
+    }
+    return sd::any (off) ? sd::sel (off, x, r) : r;
+}
+
+template <class T> struct BiquadT
+{
+    T b0, b1, b2, a1, a2, z1, z2;
+    T tick (T x) noexcept { const T y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
+};
+template <class T> struct FiltCoefT { T g, gl, per, ap, inc, vg[3], inv, vinv[3]; };
+template <class T> struct FiltNumT { T lp, bp, s[4], vl[3], vb[3], ap[6], fbk, rph; };
+
+inline double combTick (FiltState& st, double per, bool plus, double x, double res) noexcept
+{
+    double rp = st.cw - per; if (rp < 0) rp += kCombSize;
+    const int i0 = (int) rp; const double fr = rp - i0;
+    const double d = st.cb[(size_t) (i0 & (kCombSize - 1))] * (1 - fr) + st.cb[(size_t) ((i0 + 1) & (kCombSize - 1))] * fr;
+    const double y = x + (plus ? 0.97 : -0.97) * res * d;
+    st.cb[(size_t) st.cw] = (float) fastTanh (y); st.cw = (st.cw + 1) & (kCombSize - 1);
+    return y * (1 - 0.5 * res);
+}
+template <class T> CRUCIBLE_INLINE T filtTickT (FiltNumT<T>& st, const FiltCoefT<T>& c, FiltState* const* comb, int type, T x, double res, double drive) noexcept
+{
+    if (drive > 1.001) x = tanhT (drive * x) / fastTanh (drive);
+    switch (type)
+    {
+        case kLadder:
+        {
+            const T g = c.gl; const double k = 4.2 * res; const T in = x - k * st.s[3];
+            st.s[0] += g * (tanhT (in) - st.s[0]);
+            st.s[1] += g * (st.s[0] - st.s[1]);
+            st.s[2] += g * (st.s[1] - st.s[2]);
+            st.s[3] += g * (st.s[2] - st.s[3]);
+            return st.s[3] * (1 + 0.6 * k);
+        }
+        case kCombPlus: case kCombMinus:
+        {
+            T y = x; for (int l = 0; l < sd::Lanes<T>::n; ++l) sd::setLane (y, l, combTick (*comb[l], sd::lane (c.per, l), type == kCombPlus, sd::lane (x, l), res));
+            return y;
+        }
+        case kPhaser:
+        {
+            T y = x + 0.92 * res * st.fbk;
+            for (int q = 0; q < 6; ++q) { const T yy = c.ap * y + st.ap[q]; st.ap[q] = y - c.ap * yy; y = yy; }
+            st.fbk = tanhT (y); return 0.5 * (x + y) * (1 + res);
+        }
+        case kRing:
+            st.rph += c.inc; st.rph -= sd::tfloor (st.rph);
+            return x * ((1 - res) * 0.5 + (0.5 + 0.5 * res) * sinTurnT (st.rph)) * 1.4;
+        case kVox:
+        {
+            const double R = 1.0 - 0.98 * (0.6 + 0.4 * res); T acc = sd::bcast<T> (0.0);
+            for (int q = 0; q < 3; ++q)
+            {
+                const T g = c.vg[q], hh = (x - (2 * R + g) * st.vb[q] - st.vl[q]) * c.vinv[q];
+                const T bb = g * hh + st.vb[q]; st.vb[q] = g * hh + bb; const T ll = g * bb + st.vl[q]; st.vl[q] = g * bb + ll;
+                acc += (q == 2 ? 2.0 : 1.0) * bb * 2.0 * R * 3.0;
+            }
+            return acc;
+        }
+        default:
+        {
+            const T g = c.g; const double R = 1.0 - 0.97 * res;
+            const T hp = (x - (2 * R + g) * st.bp - st.lp) * c.inv;
+            const T b = g * hp + st.bp; st.bp = g * hp + b; const T l = g * b + st.lp; st.lp = g * b + l;
+            if (type == kLP12) return l;
+            if (type == kBP) return b * 2.0 * R * 1.5;
+            if (type == kHP) return hp;
+            return x - 2 * R * b;
+        }
+    }
+}
+// stato di una voce usato a ogni campione: si carica in variabili locali all'inizio del tratto e si riscrive alla fine
+template <class T> struct HotT
+{
+    T ph[4], y[4], yp[4], inc[4], pc, incC, F, Fp;
+    T eNoise, eBiteP, eBiteM, eBiteN, eIdx, eFA, eFB;
+    FiltNumT<T> fA, fB; FiltCoefT<T> cA, cB;
+    T rin, rout, ag, agT, dcx, dcy;
+    BiquadT<T> cl1, cl2, ch1, ch2, sh1, sh2;
+};
+
 // ---------- una voce dell'unison ----------
 struct Strand
 {
@@ -369,7 +595,7 @@ public:
         designDecimator();
         histL.assign ((size_t) kTaps, 0.0); histR.assign ((size_t) kTaps, 0.0); histPos = 0;
         bufL.assign ((size_t) (64 * 8), 0.0); bufR.assign ((size_t) (64 * 8), 0.0);
-        sm = p; ctlCount = 0; counter = 0;
+        sm = p; ctlCount = 0; counter = 0; blockCoefs();
     }
     void setParams (const Params& np) noexcept { p = np; }
     int quality() const noexcept { return curQuality; }
@@ -434,10 +660,9 @@ public:
             int pos = 0;
             while (pos < osn)
             {
-                if (ctlCount <= 0) { smooth(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); blockCoefs(); ctlCount = kCtl; }
+                if (ctlCount <= 0) { smooth(); blockCoefs(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
                 const int run = std::min (ctlCount, osn - pos);
-                if ((sm.core > 0 || sm.sub > 0) && sm.horde < 1e-6) for (int v = 0; v < kMaxVoices; ++v) runVoicePost (v, bufL.data() + pos, bufR.data() + pos, run);
-                else for (auto& s : strands) if (s.active) runStrand<false> (s, bufL.data() + pos, bufR.data() + pos, run);
+                runAll (bufL.data() + pos, bufR.data() + pos, run);
                 pos += run; ctlCount -= run;
             }
             for (int i = 0; i < chunk; ++i)
@@ -447,8 +672,10 @@ public:
                     histL[(size_t) histPos] = bufL[(size_t) (i * os + k)]; histR[(size_t) histPos] = bufR[(size_t) (i * os + k)];
                     histPos = (histPos + 1) % kTaps;
                 }
-                double aL = 0, aR = 0; int idx = histPos;
-                for (int t = 0; t < kTaps; ++t) { aL += fir[(size_t) t] * histL[(size_t) idx]; aR += fir[(size_t) t] * histR[(size_t) idx]; if (++idx == kTaps) idx = 0; }
+                double aL = 0, aR = 0;   // stessa somma nello stesso ordine, in due tratti senza il controllo del giro a ogni passo
+                { const double* f = fir.data(); const double* hl = histL.data(); const double* hr = histR.data(); const int first = kTaps - histPos;
+                  for (int t = 0; t < first; ++t) { aL += f[t] * hl[histPos + t]; aR += f[t] * hr[histPos + t]; }
+                  for (int t = first; t < kTaps; ++t) { aL += f[t] * hl[t - first]; aR += f[t] * hr[t - first]; } }
                 outL[done + i] = (float) (aL * sm.outGain); outR[done + i] = (float) (aR * sm.outGain);
             }
             for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voiceSounding (i)) voices[i].active = false;
@@ -508,9 +735,9 @@ private:
         return sm.pEnvAmt * (std::exp (-k * u) - e1) / (1.0 - e1);
     }
 
+    static constexpr double TC[4] = { 1.0, 1.41421356, 1.25992105, 1.61803399 };
     void control (Strand& s) noexcept
     {
-        static const double TC[4] = { 1.0, 1.41421356, 1.25992105, 1.61803399 };
         for (auto& m : s.mod) m = 0;
         const double dBeats = kCtl / fs * bpm / 60.0 * s.hordeRate;
         double mval[3] = { 0, 0, 0 };
@@ -602,9 +829,15 @@ private:
         if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
         const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
-        const double ratio[4] = { sm.ratioA * std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA]), sm.ratioB * std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB]), sm.ratioC, sm.ratioD };
-        const double tp = s.mod[kDestTemper] != 0 ? clampd (sm.temper + s.mod[kDestTemper], 0.0, 1.0) : sm.temper;   // TEMPER modulabile
-        for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], tp) / fs;
+        // senza modulazione su quella destinazione il valore e lo stesso per tutte le voci: si usa quello gia calcolato per il blocco
+        const double ratio[4] = { sm.ratioA * (s.mod[kDestRatioA] == 0 ? bc.fineA : std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA])),
+                                  sm.ratioB * (s.mod[kDestRatioB] == 0 ? bc.fineB : std::pow (2.0, sm.fineB / 1200 + 6 * s.mod[kDestRatioB])), sm.ratioC, sm.ratioD };
+        if (s.mod[kDestTemper] != 0)
+        {   // TEMPER modulabile
+            const double tp = clampd (sm.temper + s.mod[kDestTemper], 0.0, 1.0);
+            for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * std::pow (TC[i], tp) / fs;
+        }
+        else for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * bc.tc[i] / fs;
         s.incC = s.freq / fs;
         s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutA]);
         s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutB]);
@@ -620,42 +853,70 @@ private:
     // ---- CORE e SUB per nota (una volta per nota invece che per ogni copia dell'unison)
     struct VoicePost { Biquad ch1[2], ch2[2], cl1[2], cl2[2], sh1[2], sh2[2]; };
     VoicePost vpost[kMaxVoices];
-    std::vector<double> vA[2], vC[2], vS[2], vE;
-    void runVoicePost (int v, double* L, double* R, int n) noexcept
+    struct VoiceBuf { double A[2][kCtl], C[2][kCtl], S[2][kCtl], E[kCtl]; };
+    VoiceBuf vbuf[kMaxVoices];
+
+    // un tratto (al massimo kCtl campioni) di tutte le voci: a coppie dove si puo (2 corsie), la dispari da sola
+    void runAll (double* L, double* R, int n) noexcept
     {
-        double fsum = 0; int na = 0;
-        for (int u = 0; u < kMaxUnison; ++u) { const auto& s = strands[(size_t) (v * kMaxUnison + u)]; if (s.active) { fsum += s.freq; ++na; } }
+        Strand* act[kMaxVoices * kMaxUnison]; int na = 0;
+        for (auto& s : strands) if (s.active) act[na++] = &s;
         if (na == 0) return;
-        if ((int) vE.size() < n) { for (int c = 0; c < 2; ++c) { vA[c].resize ((size_t) n); vC[c].resize ((size_t) n); vS[c].resize ((size_t) n); } vE.resize ((size_t) n); }
-        for (int c = 0; c < 2; ++c) { std::fill (vA[c].begin(), vA[c].begin() + n, 0.0); std::fill (vC[c].begin(), vC[c].begin() + n, 0.0); std::fill (vS[c].begin(), vS[c].begin() + n, 0.0); }
-        std::fill (vE.begin(), vE.begin() + n, 0.0);
-        bool first = true;
-        for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (v * kMaxUnison + u)]; if (s.active) { runStrand<true> (s, L, R, n, first); first = false; } }
-        auto& vp = vpost[v];
+        const bool vp = (sm.core > 0 || sm.sub > 0) && sm.horde < 1e-6;
+        bool first[kMaxVoices * kMaxUnison]; VoiceBuf* vb[kMaxVoices * kMaxUnison]; double fsum[kMaxVoices] = {}; int cnt[kMaxVoices] = {};
+        for (int i = 0; i < na; ++i)
+        {
+            const int v = (int) (act[i] - strands.data()) / kMaxUnison;
+            first[i] = cnt[v] == 0; vb[i] = &vbuf[v]; fsum[v] += act[i]->freq; ++cnt[v];
+        }
+        if (vp) for (int v = 0; v < kMaxVoices; ++v) if (cnt[v] > 0)
+        {
+            auto& q = vbuf[v];
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) { q.A[c][i] = 0; q.C[c][i] = 0; q.S[c][i] = 0; }
+            for (int i = 0; i < n; ++i) q.E[i] = 0;
+        }
+        int i = 0;
+#if CRUCIBLE_SIMD
+        for (; i + 1 < na; i += 2) { if (vp) runKernel<sd::v2d, true> (act + i, first + i, vb + i, L, R, n); else runKernel<sd::v2d, false> (act + i, first + i, vb + i, L, R, n); }
+#endif
+        for (; i < na; ++i) { if (vp) runKernel<double, true> (act + i, first + i, vb + i, L, R, n); else runKernel<double, false> (act + i, first + i, vb + i, L, R, n); }
+        if (vp) for (int v = 0; v < kMaxVoices; ++v) if (cnt[v] > 0) voicePost (v, fsum[v] / cnt[v], L, R, n);
+    }
+    void voicePost (int v, double favg, double* L, double* R, int n) noexcept
+    {
+        auto& vp = vpost[v]; const auto& q = vbuf[v];
         if (sm.core > 0)
         {
-            const double cf = std::min (fsum / na * 3.0, fs * 0.2);
+            const double cf = std::min (favg * 3.0, fs * 0.2);
             for (int c = 0; c < 2; ++c)
             {
                 vp.cl1[c].set (cf, fs, false); vp.cl2[c].b0 = vp.cl1[c].b0; vp.cl2[c].b1 = vp.cl1[c].b1; vp.cl2[c].b2 = vp.cl1[c].b2; vp.cl2[c].a1 = vp.cl1[c].a1; vp.cl2[c].a2 = vp.cl1[c].a2;
                 vp.ch1[c].set (cf, fs, true);  vp.ch2[c].b0 = vp.ch1[c].b0; vp.ch2[c].b1 = vp.ch1[c].b1; vp.ch2[c].b2 = vp.ch1[c].b2; vp.ch2[c].a1 = vp.ch1[c].a1; vp.ch2[c].a2 = vp.ch1[c].a2;
             }
         }
+        const double core = sm.core, sub = sm.sub;
         for (int c = 0; c < 2; ++c)
         {
             double* out = c ? R : L;
             for (int i = 0; i < n; ++i)
             {
-                double x = vA[c][(size_t) i];
-                if (sm.core > 0) x = (1 - sm.core) * x + sm.core * (vp.ch2[c].tick (vp.ch1[c].tick (x)) + vp.cl2[c].tick (vp.cl1[c].tick (vC[c][(size_t) i])));
-                if (sm.sub > 0) x = vp.sh2[c].tick (vp.sh1[c].tick (x)) + sm.sub * vS[c][(size_t) i];
-                out[i] += x * vE[(size_t) i];
+                double x = q.A[c][i];
+                if (core > 0) x = (1 - core) * x + core * (vp.ch2[c].tick (vp.ch1[c].tick (x)) + vp.cl2[c].tick (vp.cl1[c].tick (q.C[c][i])));
+                if (sub > 0) x = vp.sh2[c].tick (vp.sh1[c].tick (x)) + sub * q.S[c][i];
+                out[i] += x * q.E[i];
             }
         }
     }
 
     // valori che dipendono solo dai parametri (non dalla voce): una volta per blocco invece che per ogni voce
-    struct BlockCoefs { double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3]; } bc {};
+    struct BlockCoefs
+    {
+        double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3];
+        // copia dei parametri che servono a ogni campione
+        FilterParams fA, fB; int routing, waveA, waveB, forgeType, driveType;
+        double tc[4], fineA, fineB, hc0;
+        double amtC, amtD, fbA, forgeToA, forgeFeedback, forgeParam, forgeLevel, forgeSend, levelA, noise, bite, fmDecay, driveParam, driveMix, core, sub, sus;
+    } bc {};
     void blockCoefs() noexcept
     {
         bc.aInc = 1.0 / (std::max (1e-4, sm.att) * fs); bc.dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)); bc.rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
@@ -665,87 +926,179 @@ private:
         bc.kFA = std::exp (-1.0 / (std::max (1e-3, sm.fA.decay) * fs)); bc.kFB = std::exp (-1.0 / (std::max (1e-3, sm.fB.decay) * fs));
         bc.g1 = 1 - std::exp (-1.0 / (0.026 * fs)); bc.g2 = 1 - std::exp (-1.0 / (0.0087 * fs)); bc.dcR = 1 - kTwoPi * 15.0 / fs;
         for (int p = 0; p < 3; ++p) { bc.fa[p] = sm.fA.type != kOff && sm.fA.pos == p; bc.fb[p] = sm.fB.type != kOff && sm.fB.pos == p; }
+        for (int i = 0; i < 4; ++i) bc.tc[i] = std::pow (TC[i], sm.temper);
+        bc.fineA = std::pow (2.0, sm.fineA / 1200 + 6 * 0.0); bc.fineB = std::pow (2.0, sm.fineB / 1200 + 6 * 0.0);
+        bc.hc0 = std::pow (clampd (sm.heat + 0.0, 0.0, 1.0), 1.6);
+        bc.fA = sm.fA; bc.fB = sm.fB; bc.routing = sm.routing; bc.waveA = sm.waveA; bc.waveB = sm.waveB; bc.forgeType = sm.forgeType; bc.driveType = sm.driveType;
+        bc.amtC = sm.amtC; bc.amtD = sm.amtD; bc.fbA = sm.fbA; bc.forgeToA = sm.forgeToA; bc.forgeFeedback = sm.forgeFeedback; bc.forgeParam = sm.forgeParam;
+        bc.forgeLevel = sm.forgeLevel; bc.forgeSend = sm.forgeSend; bc.levelA = sm.levelA; bc.noise = sm.noise; bc.bite = sm.bite; bc.fmDecay = sm.fmDecay;
+        bc.driveParam = sm.driveParam; bc.driveMix = sm.driveMix; bc.core = sm.core; bc.sub = sm.sub; bc.sus = sm.sus;
     }
-    inline double stage (Strand& s, int pos, double x, double modB) noexcept
+
+    // passaggio dello stato tra la voce e le variabili locali del tratto (un elenco solo, usato per caricare e per riscrivere)
+    template <class T, class F> static CRUCIBLE_INLINE void hotXfer (HotT<T>& h, Strand& s, Strand& t, bool fA, bool fB, bool post, F&& f) noexcept
     {
-        const bool a = bc.fa[pos], b = bc.fb[pos];
+        for (int j = 0; j < 4; ++j) { f (h.ph[j], s.ph[j], t.ph[j]); f (h.y[j], s.y[j], t.y[j]); f (h.yp[j], s.yp[j], t.yp[j]); f (h.inc[j], s.inc[j], t.inc[j]); }
+        f (h.pc, s.pc, t.pc); f (h.incC, s.incC, t.incC); f (h.F, s.F, t.F); f (h.Fp, s.Fp, t.Fp);
+        f (h.eNoise, s.eNoise, t.eNoise); f (h.eBiteP, s.eBiteP, t.eBiteP); f (h.eBiteM, s.eBiteM, t.eBiteM); f (h.eBiteN, s.eBiteN, t.eBiteN); f (h.eIdx, s.eIdx, t.eIdx); f (h.eFA, s.eFA, t.eFA); f (h.eFB, s.eFB, t.eFB);
+        f (h.rin, s.rin, t.rin); f (h.rout, s.rout, t.rout); f (h.ag, s.ag, t.ag); f (h.agT, s.agT, t.agT); f (h.dcx, s.dcx, t.dcx); f (h.dcy, s.dcy, t.dcy);
+        auto filt = [&f] (FiltNumT<T>& a, FiltState& b, FiltState& b2, FiltCoefT<T>& ca, FiltCoef& cb, FiltCoef& cb2)
+        {
+            f (a.lp, b.lp, b2.lp); f (a.bp, b.bp, b2.bp); f (a.fbk, b.fbk, b2.fbk); f (a.rph, b.rph, b2.rph);
+            for (int k = 0; k < 4; ++k) f (a.s[k], b.s[k], b2.s[k]);
+            for (int k = 0; k < 3; ++k) { f (a.vl[k], b.vl[k], b2.vl[k]); f (a.vb[k], b.vb[k], b2.vb[k]); f (ca.vg[k], cb.vg[k], cb2.vg[k]); f (ca.vinv[k], cb.vinv[k], cb2.vinv[k]); }
+            for (int k = 0; k < 6; ++k) f (a.ap[k], b.ap[k], b2.ap[k]);
+            f (ca.g, cb.g, cb2.g); f (ca.gl, cb.gl, cb2.gl); f (ca.per, cb.per, cb2.per); f (ca.ap, cb.ap, cb2.ap); f (ca.inc, cb.inc, cb2.inc); f (ca.inv, cb.inv, cb2.inv);
+        };
+        if (fA) filt (h.fA, s.fsA, t.fsA, h.cA, s.cA, t.cA);
+        if (fB) filt (h.fB, s.fsB, t.fsB, h.cB, s.cB, t.cB);
+        if (post)
+        {
+            auto bq = [&f] (BiquadT<T>& a, Biquad& b, Biquad& b2) { f (a.b0, b.b0, b2.b0); f (a.b1, b.b1, b2.b1); f (a.b2, b.b2, b2.b2); f (a.a1, b.a1, b2.a1); f (a.a2, b.a2, b2.a2); f (a.z1, b.z1, b2.z1); f (a.z2, b.z2, b2.z2); };
+            bq (h.cl1, s.cl1, t.cl1); bq (h.cl2, s.cl2, t.cl2); bq (h.ch1, s.ch1, t.ch1); bq (h.ch2, s.ch2, t.ch2); bq (h.sh1, s.sh1, t.sh1); bq (h.sh2, s.sh2, t.sh2);
+        }
+    }
+    // Filter FM: il taglio segue l'oscillatore B a ogni campione (i coefficienti si rifanno una corsia alla volta)
+    template <class T> void fmCoef (FiltCoefT<T>& c, Strand* const* ss, bool isA, const FilterParams& fp, T modB) noexcept
+    {
+        for (int l = 0; l < sd::Lanes<T>::n; ++l)
+        {
+            Strand& s = *ss[l]; FiltCoef& sc = isA ? s.cA : s.cB;
+            filtCoef (sc, fp.type, (isA ? s.fcA : s.fcB) * std::exp (0.693147 * fp.fm * sd::lane (modB, l)), fs, fp.res);
+            sd::setLane (c.g, l, sc.g); sd::setLane (c.gl, l, sc.gl); sd::setLane (c.per, l, sc.per); sd::setLane (c.ap, l, sc.ap); sd::setLane (c.inc, l, sc.inc); sd::setLane (c.inv, l, sc.inv);
+            for (int k = 0; k < 3; ++k) { sd::setLane (c.vg[k], l, sc.vg[k]); sd::setLane (c.vinv[k], l, sc.vinv[k]); }
+        }
+    }
+    template <class T> CRUCIBLE_INLINE T stageT (HotT<T>& h, Strand* const* ss, FiltState* const* cA, FiltState* const* cB, const BlockCoefs& c, int pos, T x, T modB) noexcept
+    {
+        const bool a = c.fa[pos], b = c.fb[pos];
         if (! a && ! b) return x;
-        if (a && sm.fA.fm > 1e-4) filtCoef (s.cA, sm.fA.type, s.fcA * std::exp (0.693147 * sm.fA.fm * modB), fs, sm.fA.res);
-        if (b && sm.fB.fm > 1e-4) filtCoef (s.cB, sm.fB.type, s.fcB * std::exp (0.693147 * sm.fB.fm * modB), fs, sm.fB.res);
-        if (a && b && sm.routing == 1)
-            return 0.5 * (x + sm.fA.mix * (filtTick (s.fsA, s.cA, sm.fA.type, x, sm.fA.res, sm.fA.drive) - x))
-                 + 0.5 * (x + sm.fB.mix * (filtTick (s.fsB, s.cB, sm.fB.type, x, sm.fB.res, sm.fB.drive) - x));
-        if (a) x += sm.fA.mix * (filtTick (s.fsA, s.cA, sm.fA.type, x, sm.fA.res, sm.fA.drive) - x);
-        if (b) x += sm.fB.mix * (filtTick (s.fsB, s.cB, sm.fB.type, x, sm.fB.res, sm.fB.drive) - x);
+        if (a && c.fA.fm > 1e-4) fmCoef (h.cA, ss, true, c.fA, modB);
+        if (b && c.fB.fm > 1e-4) fmCoef (h.cB, ss, false, c.fB, modB);
+        if (a && b && c.routing == 1)
+            return 0.5 * (x + c.fA.mix * (filtTickT (h.fA, h.cA, cA, c.fA.type, x, c.fA.res, c.fA.drive) - x))
+                 + 0.5 * (x + c.fB.mix * (filtTickT (h.fB, h.cB, cB, c.fB.type, x, c.fB.res, c.fB.drive) - x));
+        if (a) x += c.fA.mix * (filtTickT (h.fA, h.cA, cA, c.fA.type, x, c.fA.res, c.fA.drive) - x);
+        if (b) x += c.fB.mix * (filtTickT (h.fB, h.cB, cB, c.fB.type, x, c.fB.res, c.fB.drive) - x);
         return x;
     }
-    template <bool VP> void runStrand (Strand& s, double* L, double* R, int n, bool firstOfVoice = false) noexcept
+    // il conto vero, campione per campione. T = double: una voce; T = v2d: due voci insieme.
+    template <class T, bool VP> void runKernel (Strand* const* ss, const bool* firstOfVoice, VoiceBuf* const* vb, double* L, double* R, int n) noexcept
     {
-        const double heat = clampd (sm.heat + s.mod[kDestHeat], 0.0, 1.0), hc = std::pow (heat, 1.6), h2 = hc * hc;
-        const double fbs = 0.2 + hc, fd = std::max (0.0, sm.forgeDrive + 3 * s.mod[kDestForgeDrive]) * (0.4 + 3.0 * h2), hd = std::max (0.0, sm.drive + 3 * s.mod[kDestDrive]) * (0.5 + 2.0 * hc);
-        const double xA = clampd (sm.xA + s.mod[kDestXA], 0.0, 1.0), yA = clampd (sm.yA + s.mod[kDestYA], 0.0, 1.0), xB = clampd (sm.xB + s.mod[kDestXB], 0.0, 1.0), yB = clampd (sm.yB + s.mod[kDestYB], 0.0, 1.0);
-        const double fmBA = std::max (0.0, sm.fmBA + 3 * s.mod[kDestFmBA]), levelB = clampd (sm.levelB + s.mod[kDestLevelB], 0.0, 1.0);
-        const double aInc = bc.aInc, dCo = bc.dCo, rCo = bc.rCo, kBP = bc.kBP, kBM = bc.kBM, kBN = bc.kBN, kIdx = bc.kIdx, kFA = bc.kFA, kFB = bc.kFB, g1 = bc.g1, g2 = bc.g2, dcR = bc.dcR;
-        const double sendA = sm.forgeSend, sendB = sm.forgeSend * 0.4;
-        const bool useForge = sm.forgeSend > 1e-4 && (sm.forgeLevel > 1e-4 || sm.forgeToA > 1e-4);
+        constexpr int NL = sd::Lanes<T>::n;
+        const BlockCoefs c = bc; const double fsr = fs;
+        double t0[2], t1[2], t2[2], t3[2];
+        for (int l = 0; l < NL; ++l)
+        {
+            const Strand& s = *ss[l];
+            const double hc = s.mod[kDestHeat] == 0 ? c.hc0 : std::pow (clampd (sm.heat + s.mod[kDestHeat], 0.0, 1.0), 1.6), h2 = hc * hc;
+            t0[l] = hc; t1[l] = 0.2 + hc;
+            t2[l] = std::max (0.0, sm.forgeDrive + 3 * s.mod[kDestForgeDrive]) * (0.4 + 3.0 * h2);
+            t3[l] = std::max (0.0, sm.drive + 3 * s.mod[kDestDrive]) * (0.5 + 2.0 * hc);
+        }
+        const T hc = sd::fromLanes<T> (t0), fbs = sd::fromLanes<T> (t1), fd = sd::fromLanes<T> (t2), hd = sd::fromLanes<T> (t3);
+        auto pk = [ss] (auto fn) { double a[2]; for (int l = 0; l < NL; ++l) a[l] = fn (*ss[l]); return sd::fromLanes<T> (a); };
+        const T xA = pk ([this] (const Strand& s) { return clampd (sm.xA + s.mod[kDestXA], 0.0, 1.0); }), yA = pk ([this] (const Strand& s) { return clampd (sm.yA + s.mod[kDestYA], 0.0, 1.0); });
+        const T xB = pk ([this] (const Strand& s) { return clampd (sm.xB + s.mod[kDestXB], 0.0, 1.0); }), yB = pk ([this] (const Strand& s) { return clampd (sm.yB + s.mod[kDestYB], 0.0, 1.0); });
+        const T fmBA = pk ([this] (const Strand& s) { return std::max (0.0, sm.fmBA + 3 * s.mod[kDestFmBA]); }), levelB = pk ([this] (const Strand& s) { return clampd (sm.levelB + s.mod[kDestLevelB], 0.0, 1.0); });
+        const T idxv = pk ([] (const Strand& s) { return s.idxv; }), velv = pk ([] (const Strand& s) { return s.vel; });
+        double gl[2] = { 0, 0 }, gr[2] = { 0, 0 }; for (int l = 0; l < NL; ++l) { gl[l] = ss[l]->gl; gr[l] = ss[l]->gr; }
+        const T wv = pk ([] (const Strand& s) { return s.vel * 0.4; });
+        const double sendA = c.forgeSend, sendB = c.forgeSend * 0.4;
+        const bool useForge = c.forgeSend > 1e-4 && (c.forgeLevel > 1e-4 || c.forgeToA > 1e-4);
+        const bool anyA = c.fA.type != kOff, anyB = c.fB.type != kOff, post = ! VP && (c.core > 0 || c.sub > 0);
+        const bool idxOn = c.fmDecay > 1e-4, biteNz = useForge && c.bite > 0, nzOn = c.noise > 0;
+        DistState* dF[2]; DistState* dD[2]; FiltState* cbA[2]; FiltState* cbB[2]; bool alive[2] = { false, false };
+        HotT<T> h; Strand& sLo = *ss[0]; Strand& sHi = *ss[NL - 1];
+        for (int l = 0; l < NL; ++l) { Strand& s = *ss[l]; dF[l] = &s.dF; dD[l] = &s.dD; cbA[l] = &s.fsA; cbB[l] = &s.fsB; alive[l] = true; }
+        hotXfer (h, sLo, sHi, anyA, anyB, post, [] (T& v, double& a, double& b) { v = sd::PairOf<T>::make (a, b); });
+        const T one = sd::bcast<T> (1.0);
+        bool wrap1 = true;
+        for (int l = 0; l < NL; ++l) { const Strand& s = *ss[l]; for (int j = 0; j < 4; ++j) wrap1 = wrap1 && s.inc[j] >= 0.0 && s.inc[j] < 1.0 && s.ph[j] <= 1.0; wrap1 = wrap1 && s.incC >= 0.0 && s.incC < 1.0 && s.pc <= 1.0; }
         for (int i = 0; i < n; ++i)
         {
-            if (s.stage == 0) { s.env += aInc; if (s.env >= 1) { s.env = 1; s.stage = 1; } }
-            else if (s.stage == 1) s.env = sm.sus + (s.env - sm.sus) * dCo;
-            else { s.env *= rCo; if (s.env < 1e-4) { s.active = false; return; } }
-            const double ienv = sm.fmDecay > 1e-4 ? s.eIdx : 1.0;
-            const double ms = (0.25 + 1.75 * hc) * (0.35 + 0.65 * ienv) * s.idxv * (1 + sm.bite * 3 * s.eBiteM);
-            const double aA = 0.5 * (s.y[0] + s.yp[0]), aB = 0.5 * (s.y[1] + s.yp[1]), aC = 0.5 * (s.y[2] + s.yp[2]), aD = 0.5 * (s.y[3] + s.yp[3]), aF = 0.5 * (s.F + s.Fp);
-            double yn[4];
-            yn[3] = sm.amtD > 1e-4 ? fastSinTurn (s.ph[3]) : 0.0;
-            yn[2] = sm.amtC > 1e-4 ? fastSinTurn (s.ph[2]) : 0.0;
-            yn[1] = oscWave (sm.waveB, s.ph[1] + (sm.amtC * ms * aC) / kTwoPi, xB, yB);
-            yn[0] = oscWave (sm.waveA, s.ph[0] + (fmBA * ms * aB + sm.amtD * ms * aD + sm.fbA * fbs * aA + sm.forgeToA * ms * aF) / kTwoPi, xA, yA);
-            double Fn = 0;
+            double ev[2] = { 0, 0 }; bool anyAlive = false;
+            for (int l = 0; l < NL; ++l)
+            {
+                if (! alive[l]) continue;
+                Strand& s = *ss[l];
+                if (s.stage == 0) { s.env += c.aInc; if (s.env >= 1) { s.env = 1; s.stage = 1; } }
+                else if (s.stage == 1) s.env = c.sus + (s.env - c.sus) * c.dCo;
+                else { s.env *= c.rCo; if (s.env < 1e-4) { s.active = false; alive[l] = false; continue; } }
+                ev[l] = s.env; anyAlive = true;
+            }
+            if (! anyAlive) break;
+            const T ienv = idxOn ? h.eIdx : one;
+            const T ms = (0.25 + 1.75 * hc) * (0.35 + 0.65 * ienv) * idxv * (1.0 + c.bite * 3 * h.eBiteM);
+            const T aA = 0.5 * (h.y[0] + h.yp[0]), aB = 0.5 * (h.y[1] + h.yp[1]), aC = 0.5 * (h.y[2] + h.yp[2]), aD = 0.5 * (h.y[3] + h.yp[3]), aF = 0.5 * (h.F + h.Fp);
+            T yn[4];
+            yn[3] = c.amtD > 1e-4 ? sinTurnT (h.ph[3]) : sd::bcast<T> (0.0);
+            yn[2] = c.amtC > 1e-4 ? sinTurnT (h.ph[2]) : sd::bcast<T> (0.0);
+            yn[1] = oscWaveT (c.waveB, h.ph[1] + (c.amtC * ms * aC) / kTwoPi, xB, yB);
+            yn[0] = oscWaveT (c.waveA, h.ph[0] + (fmBA * ms * aB + c.amtD * ms * aD + c.fbA * fbs * aA + c.forgeToA * ms * aF) / kTwoPi, xA, yA);
+            T Fn = sd::bcast<T> (0.0);
             if (useForge)
             {
-                double fin = sm.forgeFeedback * aF + sendA * yn[0] + sendB * yn[1];
-                fin = stage (s, kLoop, fin, yn[1]);
-                if (sm.bite > 0) fin += sm.bite * 1.5 * s.noise.next() * s.eBiteN;
-                Fn = distort (s.dF, fin, fd, sm.forgeType, sm.forgeParam, s.pc, fs);
+                T fin = c.forgeFeedback * aF + sendA * yn[0] + sendB * yn[1];
+                fin = stageT (h, ss, cbA, cbB, c, kLoop, fin, yn[1]);
+                if (biteNz) { double z[2]; for (int l = 0; l < NL; ++l) z[l] = ss[l]->noise.next(); fin += c.bite * 1.5 * sd::fromLanes<T> (z) * h.eBiteN; }
+                Fn = distortT (dF, fin, fd, c.forgeType, c.forgeParam, h.pc, fsr);
             }
-            for (int j = 0; j < 4; ++j) { s.yp[j] = s.y[j]; s.y[j] = yn[j]; }
-            s.Fp = s.F; s.F = Fn;
-            double X = sm.forgeLevel * Fn + sm.levelA * yn[0] + levelB * yn[1];
-            if (sm.noise > 0) { X += sm.noise * 1.2 * s.noise.next() * s.eNoise; s.eNoise *= bc.kNz; }
-            X = stage (s, kPre, X, yn[1]);
-            double D = distort (s.dD, X, hd, sm.driveType, sm.driveParam, s.pc, fs);
-            D = (1 - sm.driveMix) * X + sm.driveMix * D;
-            s.rin += (X * X - s.rin) * g1; s.rout += (D * D - s.rout) * g1;
-            if ((i & 3) == 0) s.agT = std::sqrt (s.rin / (s.rout + 1e-9));
-            s.ag += (s.agT - s.ag) * g2; D *= s.ag;
-            s.dcy = D - s.dcx + dcR * s.dcy; s.dcx = D; D = s.dcy;
-            double out = stage (s, kPost, D, yn[1]);
+            for (int j = 0; j < 4; ++j) { h.yp[j] = h.y[j]; h.y[j] = yn[j]; }
+            h.Fp = h.F; h.F = Fn;
+            T X = c.forgeLevel * Fn + c.levelA * yn[0] + levelB * yn[1];
+            if (nzOn) { double z[2]; for (int l = 0; l < NL; ++l) z[l] = ss[l]->noise.next(); X += c.noise * 1.2 * sd::fromLanes<T> (z) * h.eNoise; h.eNoise *= c.kNz; }
+            X = stageT (h, ss, cbA, cbB, c, kPre, X, yn[1]);
+            T D = distortT (dD, X, hd, c.driveType, c.driveParam, h.pc, fsr);
+            D = (1 - c.driveMix) * X + c.driveMix * D;
+            h.rin += (X * X - h.rin) * c.g1; h.rout += (D * D - h.rout) * c.g1;
+            if ((i & 3) == 0) h.agT = sd::tsqrt (h.rin / (h.rout + 1e-9));
+            h.ag += (h.agT - h.ag) * c.g2; D *= h.ag;
+            h.dcy = D - h.dcx + c.dcR * h.dcy; h.dcx = D; D = h.dcy;
+            T out = stageT (h, ss, cbA, cbB, c, kPost, D, yn[1]);
             if constexpr (VP)
             {   // CORE e SUB sono filtri lineari uguali per tutte le copie dell'unison: si sommano le copie e si filtra una volta per nota
                 // (sin 2x e sin 3x di CORE dalle identita trigonometriche: due seni invece di tre)
-                const double w = s.vel * 0.4;
-                vA[0][(size_t) i] += out * w * s.gl; vA[1][(size_t) i] += out * w * s.gr;
-                if (sm.core > 0) { const double s1 = fastSinTurn (s.pc), c1 = fastSinTurn (s.pc + 0.25), cs = 0.75 * (s1 + 0.35 * 2 * s1 * c1 + 0.12 * s1 * (3 - 4 * s1 * s1)) * w; vC[0][(size_t) i] += cs * s.gl; vC[1][(size_t) i] += cs * s.gr; }
-                if (sm.sub > 0) { const double sn = fastSinTurn (s.pc) * w; vS[0][(size_t) i] += sn * s.gl; vS[1][(size_t) i] += sn * s.gr; }
-                if (firstOfVoice) vE[(size_t) i] = s.env;
+                const T ow = out * wv;   // le somme finali restano una corsia alla volta, scritte come nella versione a una voce
+                for (int l = 0; l < NL; ++l) if (alive[l]) { vb[l]->A[0][i] += sd::lane (ow, l) * gl[l]; vb[l]->A[1][i] += sd::lane (ow, l) * gr[l]; }
+                if (c.core > 0)
+                {
+                    const T s1 = sinTurnT (h.pc), c1 = sinTurnT (h.pc + 0.25), cs = 0.75 * (s1 + 0.35 * 2 * s1 * c1 + 0.12 * s1 * (3.0 - 4.0 * s1 * s1)) * wv;
+                    for (int l = 0; l < NL; ++l) if (alive[l]) { vb[l]->C[0][i] += sd::lane (cs, l) * gl[l]; vb[l]->C[1][i] += sd::lane (cs, l) * gr[l]; }
+                }
+                if (c.sub > 0)
+                {
+                    const T sn = sinTurnT (h.pc) * wv;
+                    for (int l = 0; l < NL; ++l) if (alive[l]) { vb[l]->S[0][i] += sd::lane (sn, l) * gl[l]; vb[l]->S[1][i] += sd::lane (sn, l) * gr[l]; }
+                }
+                for (int l = 0; l < NL; ++l) if (alive[l] && firstOfVoice[l]) vb[l]->E[i] = ev[l];
             }
             else
             {
-                if (sm.core > 0)
+                if (c.core > 0)
                 {
-                    const double halo = s.ch2.tick (s.ch1.tick (out));
-                    const double cs = 0.75 * (fastSinTurn (s.pc) + 0.35 * fastSinTurn (2 * s.pc) + 0.12 * fastSinTurn (3 * s.pc));
-                    out = (1 - sm.core) * out + sm.core * (halo + s.cl2.tick (s.cl1.tick (cs)));
+                    const T halo = h.ch2.tick (h.ch1.tick (out));
+                    const T cs = 0.75 * (sinTurnT (h.pc) + 0.35 * sinTurnT (2.0 * h.pc) + 0.12 * sinTurnT (3.0 * h.pc));
+                    out = (1 - c.core) * out + c.core * (halo + h.cl2.tick (h.cl1.tick (cs)));
                 }
-                if (sm.sub > 0) { out = s.sh2.tick (s.sh1.tick (out)); out += sm.sub * fastSinTurn (s.pc); }
-                const double v = out * s.env * s.vel * 0.4;
-                L[i] += v * s.gl; R[i] += v * s.gr;
+                if (c.sub > 0) { out = h.sh2.tick (h.sh1.tick (out)); out += c.sub * sinTurnT (h.pc); }
+                const T v = out * sd::fromLanes<T> (ev) * velv * 0.4;
+                for (int l = 0; l < NL; ++l) if (alive[l]) { L[i] += sd::lane (v, l) * gl[l]; R[i] += sd::lane (v, l) * gr[l]; }
             }
-            for (int j = 0; j < 4; ++j) { s.ph[j] += s.inc[j]; while (s.ph[j] >= 1.0) s.ph[j] -= 1.0; }   // fasi sempre >= 0: identico a togliere floor()
-            s.pc += s.incC; while (s.pc >= 1.0) s.pc -= 1.0;
-            s.eBiteP *= kBP; s.eBiteM *= kBM; s.eBiteN *= kBN; s.eIdx *= kIdx; s.eFA *= kFA; s.eFB *= kFB;
+            // fasi sempre >= 0: identico a togliere floor(). Se ogni passo e minore di un giro basta togliere un giro al massimo.
+            if (wrap1)
+            {
+                for (int j = 0; j < 4; ++j) { h.ph[j] += h.inc[j]; h.ph[j] = sd::sel (h.ph[j] >= 1.0, h.ph[j] - 1.0, h.ph[j]); }
+                h.pc += h.incC; h.pc = sd::sel (h.pc >= 1.0, h.pc - 1.0, h.pc);
+            }
+            else
+            {
+                for (int j = 0; j < 4; ++j) { h.ph[j] += h.inc[j]; while (sd::any (h.ph[j] >= 1.0)) h.ph[j] = sd::sel (h.ph[j] >= 1.0, h.ph[j] - 1.0, h.ph[j]); }
+                h.pc += h.incC; while (sd::any (h.pc >= 1.0)) h.pc = sd::sel (h.pc >= 1.0, h.pc - 1.0, h.pc);
+            }
+            h.eBiteP *= c.kBP; h.eBiteM *= c.kBM; h.eBiteN *= c.kBN; h.eIdx *= c.kIdx; h.eFA *= c.kFA; h.eFB *= c.kFB;
         }
+        if (alive[0] || alive[NL - 1]) hotXfer (h, sLo, sHi, anyA, anyB, post, [&alive] (T& v, double& a, double& b) { sd::unpair (v, a, b, alive); });
     }
 };
 } // namespace crucible
