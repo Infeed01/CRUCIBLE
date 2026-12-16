@@ -320,7 +320,10 @@ function editableOf(i){const f=Math.round(PR["m"+i+"Form"].v),c=normCustom(JSON.
  setPts(c,TPL.Triangle);return c}
 function sendMD(i,c){send({t:"mdata",slot:i-1,kind:c.kind,n:c.n,steps:c.steps,slide:c.slide,pts:c.pts,np:c.np,px:c.px,py:c.py,pc:c.pc})}
 function motionEdit(cv){const i=+cv.dataset.mc;cv.addEventListener("pointerdown",()=>openEditor(i));cv.addEventListener("pointerenter",()=>HINT.t="MOTION "+i+" — click the display to open the big editor.")}
-function drawMotion(i){const cv=$(`[data-mc="${i}"]`);if(!cv||!PR["m"+i+"Form"])return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,on=Math.round(PR["m"+i+"Dest"].v)>0&&Math.abs(PR["m"+i+"Depth"].v)>.01;
+// WebKit (il plugin sul Mac) a volte non ripresenta un canvas ridisegnato una volta sola: si ridisegna anche al fotogramma dopo e poco piu tardi, e si forza il ricalcolo del livello
+function drawMotion(i){drawMotionNow(i);requestAnimationFrame(()=>drawMotionNow(i));clearTimeout(MOTT[i]);MOTT[i]=setTimeout(()=>{drawMotionNow(i);const cv=$(`[data-mc="${i}"]`);if(cv){cv.style.opacity=cv.style.opacity==="0.999"?"1":"0.999"}},140)}
+const MOTT={};
+function drawMotionNow(i){const cv=$(`[data-mc="${i}"]`);if(!cv||!PR["m"+i+"Form"])return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,on=Math.round(PR["m"+i+"Dest"].v)>0&&Math.abs(PR["m"+i+"Depth"].v)>.01;
  g.clearRect(0,0,W,H);g.strokeStyle=on?"#ff8a2a":"#5b6470";g.lineWidth=3;g.beginPath();const Y=v=>H/2-v*(H/2-10);
  const S=shapeOf(i);
  if(S&&S.kind===0){const n=S.n;for(let k=0;k<n;k++){const x0=k/n*W,x1=(k+1)/n*W,y=Y(S.steps[k]);if(k===0)g.moveTo(x0,y);else g.lineTo(x0+W/n*Math.max(.02,S.slide[k]),y);g.lineTo(x1,y)}}
