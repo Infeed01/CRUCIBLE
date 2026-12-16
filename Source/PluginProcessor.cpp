@@ -98,6 +98,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     f ("sub", "Sub Lock", NR (0.0f, 1.0f), 0.0f);
     f ("noise", "Noise", NR (0.0f, 1.0f), 0.0f);
     f ("noiseDec", "Noise Decay", logRange (0.005f, 2.0f, 0.15f), 0.15f);
+    b ("lvlLock", "Level Lock", false);
     f ("drift", "Drift", NR (0.0f, 1.0f), 0.3f);
     l.add (std::make_unique<API> (juce::ParameterID { "bendRange", 1 }, "Bend Range", 0, 24, 12));
     f ("out", "Output", NR (-24.0f, 6.0f), 0.0f);
@@ -725,8 +726,8 @@ void CrucibleProcessor::loadTaste()
                     else
                     {   // file vecchi senza nomi: l'elenco di allora si ricava togliendo i controlli aggiunti dopo
                         for (int i = 0; i < pid::count; ++i) names.add (pid::names[i]);
-                        static const char* added[2][2] = { { "klSrc", "klSens" }, { "noise", "noiseDec" } };
-                        for (int g = 0; g < 2 && names.size() > vec->size(); ++g) for (auto* a : added[g]) names.removeString (a);
+                        static const char* added[3][2] = { { "lvlLock", "lvlLock" }, { "klSrc", "klSens" }, { "noise", "noiseDec" } };
+                        for (int g = 0; g < 3 && names.size() > vec->size(); ++g) for (auto* a : added[g]) names.removeString (a);
                     }
                     if (names.size() != vec->size()) continue;
                     for (int k = 0; k < vec->size(); ++k)

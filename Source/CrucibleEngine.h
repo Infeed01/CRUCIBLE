@@ -100,6 +100,7 @@ struct Params
     int unison = 1;
     double detune = 12, width = 0.6, bite = 0, sub = 0, drift = 0.3;
     double pEnvAmt = 0, pEnvTime = 0.2, pEnvCurve = 0.6;
+    bool levelLock = false;   // LEVEL LOCK: tiene costante il volume della voce quando cambia il timbro (FM, filtri, drive); l'inviluppo AMP resta libero
     double noise = 0, noiseDec = 0.15;   // NOISE: rumore bianco prima dei filtri, con il suo decadimento (rullanti, charleston, clap)   // inviluppo di pitch: parte a pEnvAmt semitoni dalla nota e ci cade sopra in pEnvTime secondi
     double bendRange = 12, outGain = 1;
     Motion motion[3];
@@ -531,9 +532,11 @@ template <class T> struct HotT
     T ph[4], y[4], yp[4], inc[4], pc, incC, F, Fp;
     T eNoise, eBiteP, eBiteM, eBiteN, eIdx, eFA, eFB;
     FiltNumT<T> fA, fB; FiltCoefT<T> cA, cB;
-    T rin, rout, ag, agT, dcx, dcy;
+    T rin, rout, ag, agT, dcx, dcy, lv, lvT, lvG, lvZ;
     BiquadT<T> cl1, cl2, ch1, ch2, sh1, sh2;
 };
+
+constexpr double kLockTarget = 0.35;   // livello di riferimento di LEVEL LOCK (valore efficace della voce prima dell'inviluppo)
 
 // ---------- una voce dell'unison ----------
 struct Strand
@@ -545,6 +548,7 @@ struct Strand
     double eNoise = 1, eBiteP = 1, eBiteM = 1, eBiteN = 1, eIdx = 1, eFA = 1, eFB = 1; // inviluppi esponenziali
     FiltState fsA, fsB; FiltCoef cA, cB; DistState dF, dD;
     double rin = 1e-4, rout = 1e-4, ag = 1, agT = 1, dcx = 0, dcy = 0;
+    double lv = kLockTarget * kLockTarget, lvT = 1, lvG = 1, lvZ = 0;   // LEVEL LOCK: potenza misurata, guadagno voluto, guadagno applicato
     Biquad cl1, cl2, ch1, ch2, sh1, sh2;
     Rng noise;
     // valori di controllo (aggiornati ogni kCtl campioni)
@@ -563,7 +567,7 @@ struct Strand
         F = Fp = 0; stage = 0; env = 0; active = true;
         eNoise = eBiteP = eBiteM = eBiteN = eIdx = eFA = eFB = 1;
         fsA.reset(); fsB.reset(); dF = DistState(); dD = DistState();
-        rin = rout = 1e-4; ag = 1; agT = 1; dcx = dcy = 0;
+        rin = rout = 1e-4; ag = 1; agT = 1; dcx = dcy = 0; lv = kLockTarget * kLockTarget; lvT = 1; lvG = 1; lvZ = 0;
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
@@ -621,7 +625,7 @@ public:
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
             s.ch = channel & 31; s.noteId = counter;
-            if (u == 0) { auto& vp = vpost[vi]; for (int c = 0; c < 2; ++c) { vp.ch1[c].reset(); vp.ch2[c].reset(); vp.cl1[c].reset(); vp.cl2[c].reset(); vp.sh1[c].set (110.0, fs, true); vp.sh2[c] = vp.sh1[c]; vp.sh1[c].reset(); vp.sh2[c].reset(); } }   // uguale per tutte le voci dell'unison della stessa nota
+            if (u == 0) { auto& vp = vpost[vi]; vp.lv = -1; vp.lvT = 1; vp.lvG = 1; vp.lvZ[0] = vp.lvZ[1] = 0; for (int c = 0; c < 2; ++c) { vp.ch1[c].reset(); vp.ch2[c].reset(); vp.cl1[c].reset(); vp.cl2[c].reset(); vp.sh1[c].set (110.0, fs, true); vp.sh2[c] = vp.sh1[c]; vp.sh1[c].reset(); vp.sh2[c].reset(); } }   // uguale per tutte le voci dell'unison della stessa nota
             if (u == 0) leadStrand = vi * kMaxUnison;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
@@ -859,7 +863,7 @@ private:
         }
     }
     // ---- CORE e SUB per nota (una volta per nota invece che per ogni copia dell'unison)
-    struct VoicePost { Biquad ch1[2], ch2[2], cl1[2], cl2[2], sh1[2], sh2[2]; };
+    struct VoicePost { Biquad ch1[2], ch2[2], cl1[2], cl2[2], sh1[2], sh2[2]; double lv = -1, lvT = 1, lvG = 1, lvZ[2] = { 0, 0 }; };
     VoicePost vpost[kMaxVoices];
     bool sustainDown = false;
     struct VoiceBuf { double A[2][kCtl], C[2][kCtl], S[2][kCtl], E[kCtl]; };
@@ -872,11 +876,12 @@ private:
         for (auto& s : strands) if (s.active) act[na++] = &s;
         if (na == 0) return;
         const bool vp = (sm.core > 0 || sm.sub > 0) && sm.horde < 1e-6;
-        bool first[kMaxVoices * kMaxUnison]; VoiceBuf* vb[kMaxVoices * kMaxUnison]; double fsum[kMaxVoices] = {}; int cnt[kMaxVoices] = {};
+        bool first[kMaxVoices * kMaxUnison]; VoiceBuf* vb[kMaxVoices * kMaxUnison]; double fsum[kMaxVoices] = {}; int cnt[kMaxVoices] = {}; double tgt[kMaxVoices] = {};
         for (int i = 0; i < na; ++i)
         {
             const int v = (int) (act[i] - strands.data()) / kMaxUnison;
             first[i] = cnt[v] == 0; vb[i] = &vbuf[v]; fsum[v] += act[i]->freq; ++cnt[v];
+            { const double w = kLockTarget * act[i]->vel * 0.4; tgt[v] += w * w * (act[i]->gl * act[i]->gl + act[i]->gr * act[i]->gr); }   // potenza di riferimento della nota per LEVEL LOCK
         }
         if (vp) for (int v = 0; v < kMaxVoices; ++v) if (cnt[v] > 0)
         {
@@ -889,9 +894,9 @@ private:
         for (; i + 1 < na; i += 2) { if (vp) runKernel<sd::v2d, true> (act + i, first + i, vb + i, L, R, n); else runKernel<sd::v2d, false> (act + i, first + i, vb + i, L, R, n); }
 #endif
         for (; i < na; ++i) { if (vp) runKernel<double, true> (act + i, first + i, vb + i, L, R, n); else runKernel<double, false> (act + i, first + i, vb + i, L, R, n); }
-        if (vp) for (int v = 0; v < kMaxVoices; ++v) if (cnt[v] > 0) voicePost (v, fsum[v] / cnt[v], L, R, n);
+        if (vp) for (int v = 0; v < kMaxVoices; ++v) if (cnt[v] > 0) voicePost (v, fsum[v] / cnt[v], tgt[v], L, R, n);
     }
-    void voicePost (int v, double favg, double* L, double* R, int n) noexcept
+    void voicePost (int v, double favg, double tgt, double* L, double* R, int n) noexcept
     {
         auto& vp = vpost[v]; const auto& q = vbuf[v];
         if (sm.core > 0)
@@ -904,17 +909,28 @@ private:
             }
         }
         const double core = sm.core, sub = sm.sub;
+        double xs[2][kCtl];
         for (int c = 0; c < 2; ++c)
-        {
-            double* out = c ? R : L;
             for (int i = 0; i < n; ++i)
             {
                 double x = q.A[c][i];
                 if (core > 0) x = (1 - core) * x + core * (vp.ch2[c].tick (vp.ch1[c].tick (x)) + vp.cl2[c].tick (vp.cl1[c].tick (q.C[c][i])));
                 if (sub > 0) x = vp.sh2[c].tick (vp.sh1[c].tick (x)) + sub * q.S[c][i];
-                out[i] += x * q.E[i];
+                xs[c][i] = x;
+            }
+        if (sm.levelLock)
+        {   // LEVEL LOCK per nota (dopo CORE e SUB, prima dell'inviluppo AMP): stessa regola della voce singola
+            if (vp.lv < 0) vp.lv = tgt;
+            for (int i = 0; i < n; ++i)
+            {
+                double pw = 0;
+                for (int c = 0; c < 2; ++c) { vp.lvZ[c] += (xs[c][i] - vp.lvZ[c]) * bc.gSh; const double dt = xs[c][i] + 0.585 * (xs[c][i] - vp.lvZ[c]); pw += dt * dt; }
+                vp.lv += (pw - vp.lv) * bc.gLv;
+                if ((i & 3) == 0) vp.lvT = clampd (std::sqrt (tgt / (vp.lv + 1e-12)), 0.0625, 16.0);
+                vp.lvG += (vp.lvT - vp.lvG) * bc.gLv; xs[0][i] *= vp.lvG; xs[1][i] *= vp.lvG;
             }
         }
+        for (int c = 0; c < 2; ++c) { double* out = c ? R : L; for (int i = 0; i < n; ++i) out[i] += xs[c][i] * q.E[i]; }
     }
 
     // valori che dipendono solo dai parametri (non dalla voce): una volta per blocco invece che per ogni voce
@@ -923,7 +939,7 @@ private:
         double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3];
         // copia dei parametri che servono a ogni campione
         FilterParams fA, fB; int routing, waveA, waveB, forgeType, driveType;
-        double tc[4], fineA, fineB, hc0;
+        double tc[4], fineA, fineB, hc0, gLv, gSh; bool lock;
         double amtC, amtD, fbA, forgeToA, forgeFeedback, forgeParam, forgeLevel, forgeSend, levelA, noise, bite, fmDecay, driveParam, driveMix, core, sub, sus;
     } bc {};
     void blockCoefs() noexcept
@@ -938,6 +954,7 @@ private:
         for (int i = 0; i < 4; ++i) bc.tc[i] = std::pow (TC[i], sm.temper);
         bc.fineA = std::pow (2.0, sm.fineA / 1200 + 6 * 0.0); bc.fineB = std::pow (2.0, sm.fineB / 1200 + 6 * 0.0);
         bc.hc0 = std::pow (clampd (sm.heat + 0.0, 0.0, 1.0), 1.6);
+        bc.lock = sm.levelLock; bc.gLv = 1 - std::exp (-1.0 / (0.040 * fs)); bc.gSh = 1 - std::exp (-kTwoPi * 1500.0 / fs);
         bc.fA = sm.fA; bc.fB = sm.fB; bc.routing = sm.routing; bc.waveA = sm.waveA; bc.waveB = sm.waveB; bc.forgeType = sm.forgeType; bc.driveType = sm.driveType;
         bc.amtC = sm.amtC; bc.amtD = sm.amtD; bc.fbA = sm.fbA; bc.forgeToA = sm.forgeToA; bc.forgeFeedback = sm.forgeFeedback; bc.forgeParam = sm.forgeParam;
         bc.forgeLevel = sm.forgeLevel; bc.forgeSend = sm.forgeSend; bc.levelA = sm.levelA; bc.noise = sm.noise; bc.bite = sm.bite; bc.fmDecay = sm.fmDecay;
@@ -950,7 +967,7 @@ private:
         for (int j = 0; j < 4; ++j) { f (h.ph[j], s.ph[j], t.ph[j]); f (h.y[j], s.y[j], t.y[j]); f (h.yp[j], s.yp[j], t.yp[j]); f (h.inc[j], s.inc[j], t.inc[j]); }
         f (h.pc, s.pc, t.pc); f (h.incC, s.incC, t.incC); f (h.F, s.F, t.F); f (h.Fp, s.Fp, t.Fp);
         f (h.eNoise, s.eNoise, t.eNoise); f (h.eBiteP, s.eBiteP, t.eBiteP); f (h.eBiteM, s.eBiteM, t.eBiteM); f (h.eBiteN, s.eBiteN, t.eBiteN); f (h.eIdx, s.eIdx, t.eIdx); f (h.eFA, s.eFA, t.eFA); f (h.eFB, s.eFB, t.eFB);
-        f (h.rin, s.rin, t.rin); f (h.rout, s.rout, t.rout); f (h.ag, s.ag, t.ag); f (h.agT, s.agT, t.agT); f (h.dcx, s.dcx, t.dcx); f (h.dcy, s.dcy, t.dcy);
+        f (h.rin, s.rin, t.rin); f (h.rout, s.rout, t.rout); f (h.ag, s.ag, t.ag); f (h.agT, s.agT, t.agT); f (h.dcx, s.dcx, t.dcx); f (h.dcy, s.dcy, t.dcy); f (h.lv, s.lv, t.lv); f (h.lvT, s.lvT, t.lvT); f (h.lvG, s.lvG, t.lvG); f (h.lvZ, s.lvZ, t.lvZ);
         auto filt = [&f] (FiltNumT<T>& a, FiltState& b, FiltState& b2, FiltCoefT<T>& ca, FiltCoef& cb, FiltCoef& cb2)
         {
             f (a.lp, b.lp, b2.lp); f (a.bp, b.bp, b2.bp); f (a.fbk, b.fbk, b2.fbk); f (a.rph, b.rph, b2.rph);
@@ -1091,6 +1108,13 @@ private:
                     out = (1 - c.core) * out + c.core * (halo + h.cl2.tick (h.cl1.tick (cs)));
                 }
                 if (c.sub > 0) { out = h.sh2.tick (h.sh1.tick (out)); out += c.sub * sinTurnT (h.pc); }
+                if (c.lock)
+                {   // LEVEL LOCK: misura la potenza della voce prima dell'inviluppo AMP (40 ms) e la riporta al livello di riferimento, entro +-24 dB
+                    h.lvZ += (out - h.lvZ) * c.gSh; const T dt = out + 0.585 * (out - h.lvZ);   // gli alti pesano 4 dB in piu, come li sente l'orecchio
+                    h.lv += (dt * dt - h.lv) * c.gLv;
+                    if ((i & 3) == 0) { const T g = kLockTarget / sd::tsqrt (h.lv + 1e-9); h.lvT = sd::sel (g > 16.0, sd::bcast<T> (16.0), sd::sel (g < 0.0625, sd::bcast<T> (0.0625), g)); }
+                    h.lvG += (h.lvT - h.lvG) * c.gLv; out *= h.lvG;
+                }
                 const T v = out * sd::fromLanes<T> (ev) * velv * 0.4;
                 for (int l = 0; l < NL; ++l) if (alive[l]) { L[i] += sd::lane (v, l) * gl[l]; R[i] += sd::lane (v, l) * gr[l]; }
             }

@@ -19,7 +19,7 @@
     CRUCIBLE_FILTER_IDS(X, A) CRUCIBLE_FILTER_IDS(X, B) X(routing) \
     X(driveType) X(drive) X(driveParam) X(driveMix) X(core) \
     X(att) X(dec) X(sus) X(rel) \
-    X(unison) X(detune) X(width) X(bite) X(sub) X(drift) X(bendRange) X(out) X(horde) X(pEnvAmt) X(pEnvTime) X(pEnvCurve) X(noise) X(noiseDec) \
+    X(unison) X(detune) X(width) X(bite) X(sub) X(drift) X(bendRange) X(out) X(horde) X(pEnvAmt) X(pEnvTime) X(pEnvCurve) X(noise) X(noiseDec) X(lvlLock) \
     CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
     X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
     CRUCIBLE_MATRIX_IDS(X, 1) CRUCIBLE_MATRIX_IDS(X, 2) CRUCIBLE_MATRIX_IDS(X, 3) CRUCIBLE_MATRIX_IDS(X, 4) CRUCIBLE_MATRIX_IDS(X, 5) CRUCIBLE_MATRIX_IDS(X, 6) CRUCIBLE_MATRIX_IDS(X, 7) CRUCIBLE_MATRIX_IDS(X, 8) \
@@ -81,7 +81,7 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
     p.att = d (pid::att); p.dec = d (pid::dec); p.sus = d (pid::sus); p.rel = d (pid::rel);
     p.unison = n (pid::unison); p.detune = d (pid::detune); p.width = d (pid::width); p.bite = d (pid::bite); p.sub = d (pid::sub); p.drift = d (pid::drift);
     p.bendRange = d (pid::bendRange); p.outGain = std::pow (10.0, d (pid::out) / 20.0); p.horde = d (pid::horde);
-    p.pEnvAmt = d (pid::pEnvAmt); p.pEnvTime = d (pid::pEnvTime); p.pEnvCurve = d (pid::pEnvCurve); p.noise = d (pid::noise); p.noiseDec = d (pid::noiseDec);
+    p.pEnvAmt = d (pid::pEnvAmt); p.pEnvTime = d (pid::pEnvTime); p.pEnvCurve = d (pid::pEnvCurve); p.noise = d (pid::noise); p.noiseDec = d (pid::noiseDec); p.levelLock = d (pid::lvlLock) > 0.5;
     p.pressDest = n (pid::pressDest); p.pressAmt = d (pid::pressAmt); p.slideDest = n (pid::slideDest); p.slideAmt = d (pid::slideAmt);
     for (int k = 0; k < crucible::kNumMatrix; ++k)
     {

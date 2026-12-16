@@ -35,6 +35,7 @@ int main (int argc, char** argv)
             for (int k = 0; k < 16; ++k) { mo.steps[k] = r (-1, 1); mo.slide[k] = ch (.5) ? 0 : r (0, 1); } for (auto& v : mo.pts) v = r (-1, 1);
             mo.np = ri (0, 8); double x = 0; for (int k = 0; k < mo.np; ++k) { mo.px[k] = x; x += (1 - x) * u() * .5; mo.py[k] = r (-1, 1); mo.pc[k] = ch (.5) ? 0 : r (-1, 1); }
         }
+        p.levelLock = ch (.3);
         const double SR = ch (.25) ? 96000.0 : (ch (.3) ? 44100.0 : 48000.0); const int q = ch (.3) ? 0 : 1;
         Engine e; e.setParams (p); e.prepare (SR, q); e.setTempo (r (90, 180));
         const int N = (int) (SR * 0.5); std::vector<float> L ((size_t) N), R ((size_t) N); int held[8]; int nh = 0; int pos = 0;
