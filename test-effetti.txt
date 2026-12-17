@@ -1,0 +1,33 @@
+OK    tutto spento: il suono passa identico
+     SHIFT +200 Hz su 1000 Hz: 1200 Hz 0.500, 1000 Hz 0.0000, 800 Hz 0.0159
+OK    SHIFT sposta la frequenza senza residui
+     CHOP: scalino aperto 0.354, chiuso 0.00000
+OK    CHOP apre e chiude a tempo
+     ECHO 1/8 a 120: prima ripetizione 0.354, seconda 0.150, tra le due 0.0000
+OK    ECHO ripete a tempo e cala
+     REVERB tipo 0: coda subito 0.0754, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 1: coda subito 0.2499, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 2: coda subito 0.0578, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 3: coda subito 0.0449, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 4: coda subito 0.5666, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 5: coda subito 0.1706, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     REVERB tipo 6: coda subito 0.2395, dopo 11 s 0.000000
+OK    REVERB: la coda c'e e si spegne
+     DUCK: coda mentre la nota suona 0.1489 -> 0.0003, dopo la nota 0.0752 -> 0.0529
+OK    DUCK: coda bassa durante la nota, risale dopo
+     KICK LOCK: sul quarto 0.052, lontano dal quarto 0.349
+OK    KICK LOCK abbassa sul quarto e risale
+     SQUASH: parte forte 0.359, parte piano (-26 dB in ingresso) 0.088
+OK    SQUASH tira su le parti piano
+     RESONATOR: picco a 440 Hz (multiplo di 220), coda a 0.5 s 0.0006, a 2 s 0.0000, picco 0.48
+OK    RESONATOR intonato sulla nota, con coda che si spegne, sotto controllo
+     tutto acceso al massimo: picco 0.97
+OK    catena completa stabile e chiusa dal CLIP
+     CPU effetti tutti accesi: 4.9% di un core
+TUTTI I TEST PASSATI

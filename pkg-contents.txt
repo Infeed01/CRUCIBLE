@@ -1,0 +1,11 @@
+.
+./CRUCIBLE.vst3
+./CRUCIBLE.vst3/Contents
+./CRUCIBLE.vst3/Contents/_CodeSignature
+./CRUCIBLE.vst3/Contents/_CodeSignature/CodeResources
+./CRUCIBLE.vst3/Contents/MacOS
+./CRUCIBLE.vst3/Contents/MacOS/CRUCIBLE
+./CRUCIBLE.vst3/Contents/Resources
+./CRUCIBLE.vst3/Contents/Resources/moduleinfo.json
+./CRUCIBLE.vst3/Contents/Info.plist
+./CRUCIBLE.vst3/Contents/PkgInfo

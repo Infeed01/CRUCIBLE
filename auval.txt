@@ -1,0 +1,3331 @@
+
+    AU Validation Tool
+    Version: 1.10.0 
+    Copyright 2003-2019, Apple Inc. All Rights Reserved.
+    Specify -h (-help) for command options
+
+--------------------------------------------------
+VALIDATING AUDIO UNIT: 'aumu' - 'IfCr' - 'Infd'
+--------------------------------------------------
+Manufacturer String: INFEED
+AudioUnit Name: CRUCIBLE
+Component Version: 0.9.10 (0x90A)
+
+* * PASS
+--------------------------------------------------
+TESTING OPEN TIMES:
+COLD:
+Time to open AudioUnit:         57.081 ms
+WARM:
+Time to open AudioUnit:         33.345  ms
+This AudioUnit is a version 2 implementation.
+FIRST TIME:
+Time for initialization:        0.838 ms
+
+* * PASS
+--------------------------------------------------
+VERIFYING DEFAULT SCOPE FORMATS:
+Input Scope Bus Configuration:
+ Default Bus Count:1
+    Bus Name: Sidechain
+    Default Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+    Has Channel Layouts: 0x640001 0x650002 0x660002 0x670002 0x6A0002 0x930000 
+    Default Layout:
+	Tag=0x650002, Num Chan Descs=0
+
+Output Scope Bus Configuration:
+ Default Bus Count:1
+    Bus Name: Output
+    Default Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+    Has Channel Layouts: 0x650002 0x660002 0x670002 0x6A0002 
+    Default Layout:
+	Tag=0x650002, Num Chan Descs=0
+
+* * PASS
+--------------------------------------------------
+VERIFYING REQUIRED PROPERTIES:
+
+* * PASS
+--------------------------------------------------
+VERIFYING RECOMMENDED PROPERTIES:
+  VERIFYING PROPERTY: Latency
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING OPTIONAL PROPERTIES:
+  VERIFYING PROPERTY: Tail Time
+    PASS
+  VERIFYING PROPERTY: Bypass Effect
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING SPECIAL PROPERTIES:
+
+VERIFYING CUSTOM UI
+Cocoa Views Available: 1
+  JUCE_AUCocoaViewClass_12d99540a2b92b24
+    PASS
+
+HAS FACTORY PRESETS
+    ID:   0    Name: Init
+
+VERIFYING CLASS INFO
+    PASS
+
+TESTING HOST CALLBACKS
+    PASS
+
+* * PASS
+--------------------------------------------------
+PUBLISHED PARAMETER INFO:
+
+# # # 188 Global Scope Parameters:
+Parameter ID:3785
+Name: A X
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3786
+Name: B X
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3816
+Name: A Y
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3817
+Name: B Y
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96929
+Name: Attack
+Parameter Type: Generic
+Values: Minimum = 0.0010000, Default = 0.0020000, Maximum = 2.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+WARNING: retrievedValue = 0.241583 (was 0.241583), Parameter did not retain default value when set
+  -parameter PASS
+
+Parameter ID:99330
+Name: Decay
+Parameter Type: Generic
+Values: Minimum = 0.0100000, Default = 0.3000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:101125
+Name: A Feedback
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.5000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:108322
+Name: MPE
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:110414
+Name: Output
+Parameter Type: Generic
+Values: Minimum = -24.0000000, Default = 0.0000000, Maximum = 6.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:112793
+Name: Release
+Parameter Type: Generic
+Values: Minimum = 0.0100000, Default = 0.0500000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:114240
+Name: Sub Lock
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:114257
+Name: Sustain
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.8000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2998139
+Name: FM C > B
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 3.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2998140
+Name: FM D > A
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 3.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3024120
+Name: BITE
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3051812
+Name: Chop On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3055656
+Name: Clip On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3059615
+Name: CORE
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3106589
+Name: Echo On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3109396
+Name: Filter A FM
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3109397
+Name: Filter B FM
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3145542
+Name: FM B > A
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 6.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3198448
+Name: HEAT
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3293984
+Name: Kick Lock On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3509248
+Name: Resonator On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3512131
+Name: Reverb On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3528263
+Name: Shift Hz
+Parameter Type: Generic
+Values: Minimum = -1000.0000000, Default = 50.0000000, Maximum = 1000.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3528468
+Name: Shift On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3537117
+Name: Squash On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:3643788
+Name: Wide On
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:92790434
+Name: Echo Duck Release
+Parameter Type: Generic
+Values: Minimum = 0.0300000, Default = 0.3000000, Maximum = 1.5000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:95852457
+Name: Drift
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:95852938
+Name: Drive
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.5000000, Maximum = 5.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96302302
+Name: Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96311237
+Name: Filter A Cutoff
+Parameter Type: Generic
+Values: Minimum = 20.0000000, Default = 1000.0000610, Maximum = 18000.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96311238
+Name: Filter B Cutoff
+Parameter Type: Generic
+Values: Minimum = 20.0000000, Default = 3999.9995117, Maximum = 18000.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96364154
+Name: Filter A Env
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 6.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96364155
+Name: Filter B Env
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 6.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96534344
+Name: Filter A Key Track
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96534345
+Name: Filter B Key Track
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96597739
+Name: Filter A Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96597740
+Name: Filter B Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96692723
+Name: Filter A Position
+Parameter Type: Indexed
+Values: Minimum = Pre, Default = Pre, Maximum = Post
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Pre
+Value: 1,  String: Loop
+Value: 2,  String: Post
+  -parameter PASS
+
+Parameter ID:96692724
+Name: Filter B Position
+Parameter Type: Indexed
+Values: Minimum = Pre, Default = Post, Maximum = Post
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Pre
+Value: 1,  String: Loop
+Value: 2,  String: Post
+  -parameter PASS
+
+Parameter ID:96742695
+Name: Filter A Resonance
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4000000, Maximum = 0.9700000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:96742696
+Name: Filter B Resonance
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4000000, Maximum = 0.9700000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:97436103
+Name: A Fine
+Parameter Type: Generic
+Values: Minimum = -50.0000000, Default = 0.0000000, Maximum = 50.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:97436104
+Name: B Fine
+Parameter Type: Generic
+Values: Minimum = -50.0000000, Default = 0.0000000, Maximum = 50.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:99465740
+Name: HORDE
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:102116216
+Name: Kick Lock Release
+Parameter Type: Generic
+Values: Minimum = 0.0300000, Default = 0.1500000, Maximum = 0.6000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:102117571
+Name: Kick Lock Source
+Parameter Type: Indexed
+Values: Minimum = Tempo, Default = Tempo, Maximum = Sidechain
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 2
+Value: 0,  String: Tempo
+Value: 1,  String: Sidechain
+  -parameter PASS
+
+Parameter ID:102209315
+Name: Motion 1 Variation
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:102239106
+Name: Motion 2 Variation
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:102268897
+Name: Motion 3 Variation
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:104998682
+Name: Noise
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:108784479
+Name: Resonator Material
+Parameter Type: Indexed
+Values: Minimum = Harmonic, Default = Metal, Maximum = Tube
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Harmonic
+Value: 1,  String: Metal
+Value: 2,  String: Bell
+Value: 3,  String: Tube
+  -parameter PASS
+
+Parameter ID:108784731
+Name: Resonator Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:108874104
+Name: Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:108877247
+Name: Reverb Pre-delay
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0200000, Maximum = 0.2000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:109380551
+Name: Shift Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:109637258
+Name: Squash Amount
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:112905320
+Name: A Wave
+Parameter Type: Indexed
+Values: Minimum = Sine, Default = Sine, Maximum = XY
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Sine
+Value: 1,  String: Saw
+Value: 2,  String: XY
+  -parameter PASS
+
+Parameter ID:112905321
+Name: B Wave
+Parameter Type: Indexed
+Values: Minimum = Sine, Default = Sine, Maximum = XY
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Sine
+Value: 1,  String: Saw
+Value: 2,  String: XY
+  -parameter PASS
+
+Parameter ID:112944059
+Name: Wide Amount
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:113126854
+Name: Width
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.6000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:151407753
+Name: Squash Speed
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:226682829
+Name: Filter A Env Decay
+Parameter Type: Generic
+Values: Minimum = 0.0100000, Default = 0.1500000, Maximum = 2.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+WARNING: retrievedValue = 0.456912 (was 0.456912), Parameter did not retain default value when set
+  -parameter PASS
+
+Parameter ID:226682830
+Name: Filter B Env Decay
+Parameter Type: Generic
+Values: Minimum = 0.0100000, Default = 0.1500000, Maximum = 2.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+WARNING: retrievedValue = 0.456912 (was 0.456912), Parameter did not retain default value when set
+  -parameter PASS
+
+Parameter ID:238886909
+Name: Filter A Drive
+Parameter Type: Generic
+Values: Minimum = 1.0000000, Default = 1.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:238886910
+Name: Filter B Drive
+Parameter Type: Generic
+Values: Minimum = 1.0000000, Default = 1.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:468627519
+Name: Forge > A
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.5000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:546503789
+Name: Level Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:549260843
+Name: Pitch Env Amount
+Parameter Type: Generic
+Values: Minimum = -48.0000000, Default = 0.0000000, Maximum = 48.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:562743956
+Name: Motion 2 Retrig
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:563279139
+Name: Drive Shape
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:651215103
+Name: Quality
+Parameter Type: Indexed
+Values: Minimum = Eco, Default = High, Maximum = High
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 2
+Value: 0,  String: Eco
+Value: 1,  String: High
+  -parameter PASS
+
+Parameter ID:676106116
+Name: Bend Range
+Parameter Type: Generic
+Values: Minimum = 0, Default = 12, Maximum = 24
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:711902558
+Name: Chop Depth
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:745074098
+Name: Reverb Low Cut
+Parameter Type: Generic
+Values: Minimum = 20.0000000, Default = 200.0000000, Maximum = 1000.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:780322788
+Name: Drive Type
+Parameter Type: Indexed
+Values: Minimum = Tube, Default = Tube, Maximum = Melt
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 9
+Value: 0,  String: Tube
+Value: 1,  String: Fold
+Value: 2,  String: Hard Clip
+Value: 3,  String: Diode
+Value: 4,  String: Rectify
+Value: 5,  String: Lo-Fi
+Value: 6,  String: Harmonic
+Value: 7,  String: Bias
+Value: 8,  String: Melt
+  -parameter PASS
+
+Parameter ID:785217023
+Name: Chop Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:785388261
+Name: Chop Rate
+Parameter Type: Indexed
+Values: Minimum = 1/32, Default = 1/16, Maximum = 1/4
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: 1/32
+Value: 1,  String: 1/16
+Value: 2,  String: 1/8
+Value: 3,  String: 1/4
+  -parameter PASS
+
+Parameter ID:788784372
+Name: Clip Hardness
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:788911107
+Name: Clip Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:803266115
+Name: Echo Feedback
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4500000, Maximum = 0.9500000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:812278777
+Name: Detune
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 12.0000000, Maximum = 40.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:826799777
+Name: Clip Drive
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 6.0000000, Maximum = 24.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:837571469
+Name: Echo Burn
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.2000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:837630583
+Name: Echo Duck
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:837857720
+Name: Echo Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:837976880
+Name: Echo Ping Pong
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:838028958
+Name: Echo Time
+Parameter Type: Indexed
+Values: Minimum = 1/16, Default = 1/8 dot, Maximum = 1/2
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 6
+Value: 0,  String: 1/16
+Value: 1,  String: 1/8
+Value: 2,  String: 1/8 dot
+Value: 3,  String: 1/4
+Value: 4,  String: 1/4 dot
+Value: 5,  String: 1/2
+  -parameter PASS
+
+Parameter ID:838101808
+Name: Echo Tone
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.6000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:853981057
+Name: Filter A Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Vox
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 11
+Value: 0,  String: Off
+Value: 1,  String: LP 12
+Value: 2,  String: Ladder 24
+Value: 3,  String: Band
+Value: 4,  String: High
+Value: 5,  String: Notch
+Value: 6,  String: Comb +
+Value: 7,  String: Comb -
+Value: 8,  String: Phaser
+Value: 9,  String: Ring
+Value: 10,  String: Vox
+  -parameter PASS
+
+Parameter ID:853981058
+Name: Filter B Type
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Vox
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 11
+Value: 0,  String: Off
+Value: 1,  String: LP 12
+Value: 2,  String: Ladder 24
+Value: 3,  String: Band
+Value: 4,  String: High
+Value: 5,  String: Notch
+Value: 6,  String: Comb +
+Value: 7,  String: Comb -
+Value: 8,  String: Phaser
+Value: 9,  String: Ring
+Value: 10,  String: Vox
+  -parameter PASS
+
+Parameter ID:871191173
+Name: Pressure Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:874846807
+Name: Slide Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1001461800
+Name: Shift Stereo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1017950368
+Name: Kick Lock Lows Only
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1018149016
+Name: Kick Lock Sensitivity
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3500000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1020472870
+Name: Motion 1 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1020542024
+Name: Motion 1 Form
+Parameter Type: Indexed
+Values: Minimum = EMO steps, Default = EMO steps, Maximum = Riser steps
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 20
+Value: 0,  String: EMO steps
+Value: 1,  String: Octave steps
+Value: 2,  String: Rise
+Value: 3,  String: Dive
+Value: 4,  String: Gesture
+Value: 5,  String: Siren
+Value: 6,  String: Custom
+Value: 7,  String: Zap
+Value: 8,  String: Sine
+Value: 9,  String: Triangle
+Value: 10,  String: Saw Up
+Value: 11,  String: Saw Down
+Value: 12,  String: Square
+Value: 13,  String: S&H
+Value: 14,  String: Smooth Random
+Value: 15,  String: Scream steps
+Value: 16,  String: Stutter steps
+Value: 17,  String: Fifth steps
+Value: 18,  String: Gallop steps
+Value: 19,  String: Riser steps
+  -parameter PASS
+
+Parameter ID:1020720680
+Name: Motion 1 Loop
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1020886116
+Name: Motion 1 Rate
+Parameter Type: Indexed
+Values: Minimum = 1/32, Default = 1/16, Maximum = 4 bars
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 8
+Value: 0,  String: 1/32
+Value: 1,  String: 1/16
+Value: 2,  String: 1/8
+Value: 3,  String: 1/4
+Value: 4,  String: 1/2
+Value: 5,  String: 1 bar
+Value: 6,  String: 2 bars
+Value: 7,  String: 4 bars
+  -parameter PASS
+
+Parameter ID:1021396391
+Name: Motion 2 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1021465545
+Name: Motion 2 Form
+Parameter Type: Indexed
+Values: Minimum = EMO steps, Default = Gesture, Maximum = Riser steps
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 20
+Value: 0,  String: EMO steps
+Value: 1,  String: Octave steps
+Value: 2,  String: Rise
+Value: 3,  String: Dive
+Value: 4,  String: Gesture
+Value: 5,  String: Siren
+Value: 6,  String: Custom
+Value: 7,  String: Zap
+Value: 8,  String: Sine
+Value: 9,  String: Triangle
+Value: 10,  String: Saw Up
+Value: 11,  String: Saw Down
+Value: 12,  String: Square
+Value: 13,  String: S&H
+Value: 14,  String: Smooth Random
+Value: 15,  String: Scream steps
+Value: 16,  String: Stutter steps
+Value: 17,  String: Fifth steps
+Value: 18,  String: Gallop steps
+Value: 19,  String: Riser steps
+  -parameter PASS
+
+Parameter ID:1021644201
+Name: Motion 2 Loop
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1021809637
+Name: Motion 2 Rate
+Parameter Type: Indexed
+Values: Minimum = 1/32, Default = 1 bar, Maximum = 4 bars
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 8
+Value: 0,  String: 1/32
+Value: 1,  String: 1/16
+Value: 2,  String: 1/8
+Value: 3,  String: 1/4
+Value: 4,  String: 1/2
+Value: 5,  String: 1 bar
+Value: 6,  String: 2 bars
+Value: 7,  String: 4 bars
+  -parameter PASS
+
+Parameter ID:1022319912
+Name: Motion 3 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1022389066
+Name: Motion 3 Form
+Parameter Type: Indexed
+Values: Minimum = EMO steps, Default = Siren, Maximum = Riser steps
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 20
+Value: 0,  String: EMO steps
+Value: 1,  String: Octave steps
+Value: 2,  String: Rise
+Value: 3,  String: Dive
+Value: 4,  String: Gesture
+Value: 5,  String: Siren
+Value: 6,  String: Custom
+Value: 7,  String: Zap
+Value: 8,  String: Sine
+Value: 9,  String: Triangle
+Value: 10,  String: Saw Up
+Value: 11,  String: Saw Down
+Value: 12,  String: Square
+Value: 13,  String: S&H
+Value: 14,  String: Smooth Random
+Value: 15,  String: Scream steps
+Value: 16,  String: Stutter steps
+Value: 17,  String: Fifth steps
+Value: 18,  String: Gallop steps
+Value: 19,  String: Riser steps
+  -parameter PASS
+
+Parameter ID:1022567722
+Name: Motion 3 Loop
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1022733158
+Name: Motion 3 Rate
+Parameter Type: Indexed
+Values: Minimum = 1/32, Default = 1/8, Maximum = 4 bars
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 8
+Value: 0,  String: 1/32
+Value: 1,  String: 1/16
+Value: 2,  String: 1/8
+Value: 3,  String: 1/4
+Value: 4,  String: 1/2
+Value: 5,  String: 1 bar
+Value: 6,  String: 2 bars
+Value: 7,  String: 4 bars
+  -parameter PASS
+
+Parameter ID:1030934131
+Name: Chop Smooth
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.2000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1040362347
+Name: Chop Pattern
+Parameter Type: Generic
+Values: Minimum = 0, Default = 46811, Maximum = 65535
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1041356093
+Name: A Level
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.7000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1041356094
+Name: B Level
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085442050
+Name: Matrix 1 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085459486
+Name: Matrix 1 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085471841
+Name: Matrix 2 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085489277
+Name: Matrix 2 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085501632
+Name: Matrix 3 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085519068
+Name: Matrix 3 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085531423
+Name: Matrix 4 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085548859
+Name: Matrix 4 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085561214
+Name: Matrix 5 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085578650
+Name: Matrix 5 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085591005
+Name: Matrix 6 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085608441
+Name: Matrix 6 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085620796
+Name: Matrix 7 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085638232
+Name: Matrix 7 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1085650587
+Name: Matrix 8 Amount
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1085668023
+Name: Matrix 8 Source
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Mod Wheel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 10
+Value: 0,  String: Off
+Value: 1,  String: MOTION 1
+Value: 2,  String: MOTION 2
+Value: 3,  String: MOTION 3
+Value: 4,  String: Pressure
+Value: 5,  String: Slide
+Value: 6,  String: Velocity
+Value: 7,  String: Key
+Value: 8,  String: Random
+Value: 9,  String: Mod Wheel
+  -parameter PASS
+
+Parameter ID:1119344188
+Name: Reverb Duck Release
+Parameter Type: Generic
+Values: Minimum = 0.0300000, Default = 0.3000000, Maximum = 1.5000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1209381270
+Name: A Ratio
+Parameter Type: Generic
+Values: Minimum = 0.2500000, Default = 1.0000001, Maximum = 16.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1209381271
+Name: B Ratio
+Parameter Type: Generic
+Values: Minimum = 0.2500000, Default = 1.9999999, Maximum = 16.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+WARNING: retrievedValue = 0.500000 (was 0.500000), Parameter did not retain default value when set
+  -parameter PASS
+
+Parameter ID:1209381272
+Name: C Ratio
+Parameter Type: Generic
+Values: Minimum = 0.2500000, Default = 3.0000002, Maximum = 16.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1209381273
+Name: D Ratio
+Parameter Type: Generic
+Values: Minimum = 0.2500000, Default = 1.0000001, Maximum = 16.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1224813019
+Name: Resonator HEAT Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1225062873
+Name: Resonator Tune
+Parameter Type: Generic
+Values: Minimum = -24.0000000, Default = 0.0000000, Maximum = 24.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1227356445
+Name: Reverb Duck
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1227583582
+Name: Reverb Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1227792485
+Name: Reverb Size
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1227827670
+Name: Reverb Tone
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.6000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1227837342
+Name: Reverb Type
+Parameter Type: Indexed
+Values: Minimum = Metal, Default = Hall, Maximum = Plate
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 7
+Value: 0,  String: Metal
+Value: 1,  String: Tank
+Value: 2,  String: Pipe
+Value: 3,  String: Container
+Value: 4,  String: Warehouse
+Value: 5,  String: Hall
+Value: 6,  String: Plate
+  -parameter PASS
+
+Parameter ID:1237204357
+Name: Pressure Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = MACRO: HEAT, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1243283439
+Name: Shift Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1251595128
+Name: Squash Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1270131585
+Name: TEMPER
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1279612552
+Name: Noise Decay
+Parameter Type: Generic
+Values: Minimum = 0.0050000, Default = 0.1500000, Maximum = 2.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1306956450
+Name: Unison
+Parameter Type: Generic
+Values: Minimum = 1, Default = 1, Maximum = 5
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1350529011
+Name: Slide Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = SOURCE A: A X, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1354105959
+Name: Wide Heat Link
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1354277197
+Name: Wide Rate
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1370062643
+Name: FM Decay
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 2.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1385652422
+Name: Filter Routing
+Parameter Type: Indexed
+Values: Minimum = Series, Default = Series, Maximum = Parallel
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 2
+Value: 0,  String: Series
+Value: 1,  String: Parallel
+  -parameter PASS
+
+Parameter ID:1436530600
+Name: Matrix 1 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1437454121
+Name: Matrix 2 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1438377642
+Name: Matrix 3 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1439301163
+Name: Matrix 4 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1440224684
+Name: Matrix 5 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1441148205
+Name: Matrix 6 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1442071726
+Name: Matrix 7 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1442995247
+Name: Matrix 8 Dest
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = KICK LOCK: Sens
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 116
+Value: 0,  String: Off
+Value: 1,  String: PITCH: Pitch
+Value: 2,  String: SOURCE A: A Ratio
+Value: 3,  String: SOURCE B: B Ratio
+Value: 4,  String: SOURCE B: FM B > A
+Value: 5,  String: SOURCE A: A X
+Value: 6,  String: SOURCE A: A Y
+Value: 7,  String: SOURCE B: B X
+Value: 8,  String: SOURCE B: B Y
+Value: 9,  String: FILTER A: Cutoff
+Value: 10,  String: FILTER B: Cutoff
+Value: 11,  String: MACRO: HEAT
+Value: 12,  String: DRIVE: Drive
+Value: 13,  String: FORGE: Drive
+Value: 14,  String: SOURCE B: B Level
+Value: 15,  String: ECHO: Mix
+Value: 16,  String: REVERB: Mix
+Value: 17,  String: SQUASH: Amount
+Value: 18,  String: SHIFT: Hz
+Value: 19,  String: MACRO: TEMPER
+Value: 20,  String: SOURCE A: A Fine
+Value: 21,  String: SOURCE A: A Level
+Value: 22,  String: SOURCE A: A Feedback
+Value: 23,  String: SOURCE B: B Fine
+Value: 24,  String: MODULATORS: C Ratio
+Value: 25,  String: MODULATORS: FM C > B
+Value: 26,  String: MODULATORS: D Ratio
+Value: 27,  String: MODULATORS: FM D > A
+Value: 28,  String: MODULATORS: FM Decay
+Value: 29,  String: FORGE: Send
+Value: 30,  String: FORGE: Shape
+Value: 31,  String: FORGE: Feedback
+Value: 32,  String: FORGE: Forge > A
+Value: 33,  String: FORGE: Level
+Value: 34,  String: FILTER A: Resonance
+Value: 35,  String: FILTER A: Drive
+Value: 36,  String: FILTER A: Env
+Value: 37,  String: FILTER A: Env Decay
+Value: 38,  String: FILTER A: Key Track
+Value: 39,  String: FILTER A: FM
+Value: 40,  String: FILTER A: Mix
+Value: 41,  String: FILTER B: Resonance
+Value: 42,  String: FILTER B: Drive
+Value: 43,  String: FILTER B: Env
+Value: 44,  String: FILTER B: Env Decay
+Value: 45,  String: FILTER B: Key Track
+Value: 46,  String: FILTER B: FM
+Value: 47,  String: FILTER B: Mix
+Value: 48,  String: DRIVE: Shape
+Value: 49,  String: DRIVE: Mix
+Value: 50,  String: DRIVE: CORE
+Value: 51,  String: PITCH: Env Amount
+Value: 52,  String: PITCH: Env Time
+Value: 53,  String: PITCH: Env Curve
+Value: 54,  String: AMP: Attack
+Value: 55,  String: AMP: Decay
+Value: 56,  String: AMP: Sustain
+Value: 57,  String: AMP: Release
+Value: 58,  String: AMP: Output
+Value: 59,  String: VOICE: Detune
+Value: 60,  String: VOICE: Width
+Value: 61,  String: VOICE: BITE
+Value: 62,  String: VOICE: Sub Lock
+Value: 63,  String: VOICE: Noise
+Value: 64,  String: VOICE: Noise Decay
+Value: 65,  String: VOICE: Drift
+Value: 66,  String: VOICE: HORDE
+Value: 67,  String: MOTION: 1 Depth
+Value: 68,  String: MOTION: 1 Variation
+Value: 69,  String: MOTION: 1 Shape
+Value: 70,  String: MOTION: 1 Accel
+Value: 71,  String: MOTION: 2 Depth
+Value: 72,  String: MOTION: 2 Variation
+Value: 73,  String: MOTION: 2 Shape
+Value: 74,  String: MOTION: 2 Accel
+Value: 75,  String: MOTION: 3 Depth
+Value: 76,  String: MOTION: 3 Variation
+Value: 77,  String: MOTION: 3 Shape
+Value: 78,  String: MOTION: 3 Accel
+Value: 79,  String: SQUASH: Speed
+Value: 80,  String: SQUASH: Bright
+Value: 81,  String: SQUASH: HEAT Link
+Value: 82,  String: SHIFT: Mix
+Value: 83,  String: SHIFT: HEAT Link
+Value: 84,  String: CHOP: Depth
+Value: 85,  String: CHOP: Smooth
+Value: 86,  String: CHOP: HEAT Link
+Value: 87,  String: ECHO: Feedback
+Value: 88,  String: ECHO: Burn
+Value: 89,  String: ECHO: Tone
+Value: 90,  String: ECHO: Duck
+Value: 91,  String: ECHO: Duck Release
+Value: 92,  String: ECHO: HEAT Link
+Value: 93,  String: REVERB: Size
+Value: 94,  String: REVERB: Decay
+Value: 95,  String: REVERB: Pre-delay
+Value: 96,  String: REVERB: Tone
+Value: 97,  String: REVERB: Low Cut
+Value: 98,  String: REVERB: Duck
+Value: 99,  String: REVERB: Duck Release
+Value: 100,  String: REVERB: HEAT Link
+Value: 101,  String: WIDE: Amount
+Value: 102,  String: WIDE: Rate
+Value: 103,  String: WIDE: HEAT Link
+Value: 104,  String: RESONATOR: Tune
+Value: 105,  String: RESONATOR: Decay
+Value: 106,  String: RESONATOR: Bright
+Value: 107,  String: RESONATOR: Mix
+Value: 108,  String: RESONATOR: HEAT Link
+Value: 109,  String: CLIP: Drive
+Value: 110,  String: CLIP: Hardness
+Value: 111,  String: CLIP: HEAT Link
+Value: 112,  String: KICK LOCK: Depth
+Value: 113,  String: KICK LOCK: Release
+Value: 114,  String: KICK LOCK: Lows Only
+Value: 115,  String: KICK LOCK: Sens
+  -parameter PASS
+
+Parameter ID:1450247637
+Name: Motion 3 Retrig
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1454463481
+Name: Resonator Decay
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1483997666
+Name: Kick Lock Depth
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.8000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1512318563
+Name: Forge Drive
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 2.0000000, Maximum = 5.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1519331421
+Name: Forge Level
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.4000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1522902374
+Name: Forge Shape
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1540350934
+Name: Reverb Decay
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1549185138
+Name: Drive Mix
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 1.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1567042020
+Name: Motion 1 Siren Accel
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1569885119
+Name: Motion 1 Depth
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1583812765
+Name: Motion 1 Siren Shape
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1595671171
+Name: Motion 2 Siren Accel
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1598514270
+Name: Motion 2 Depth
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1612441916
+Name: Motion 2 Siren Shape
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1624300322
+Name: Motion 3 Siren Accel
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1627143421
+Name: Motion 3 Depth
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1641071067
+Name: Motion 3 Siren Shape
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.3000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1642513295
+Name: Forge Send
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1642562369
+Name: Forge Type
+Parameter Type: Indexed
+Values: Minimum = Tube, Default = Tube, Maximum = Melt
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 9
+Value: 0,  String: Tube
+Value: 1,  String: Fold
+Value: 2,  String: Hard Clip
+Value: 3,  String: Diode
+Value: 4,  String: Rectify
+Value: 5,  String: Lo-Fi
+Value: 6,  String: Harmonic
+Value: 7,  String: Bias
+Value: 8,  String: Melt
+  -parameter PASS
+
+Parameter ID:1708263570
+Name: Pitch Env Curve
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.6000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1822723923
+Name: Motion 1 Retrig
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1829733388
+Name: Forge Feedback
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1995262666
+Name: Pitch Env Time
+Parameter Type: Generic
+Values: Minimum = 0.0100000, Default = 0.2000000, Maximum = 4.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2061429496
+Name: Squash Bright
+Parameter Type: Generic
+Values: Minimum = -1.0000000, Default = 0.0000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2093626523
+Name: Resonator Bright
+Parameter Type: Generic
+Values: Minimum = 0.0000000, Default = 0.5000000, Maximum = 1.0000000
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Testing that parameters retain value across reset and initialization
+  PASS
+
+* * PASS
+--------------------------------------------------
+FORMAT TESTS:
+
+Reported Channel Capabilities (explicit):
+      [1, 2]  [2, 2]  
+
+Input/Output Channel Handling:
+1-1   1-2   1-4   1-5   1-6   1-7   1-8   2-2   2-4   2-5   2-6   2-7   2-8   4-4   4-5   5-5   6-6   7-7   8-8
+      X                                   X                                                                       
+
+# # AudioChannelLayouts (6), Input Scope:
+ChannelLayout is Writable: T
+The Unit publishes the following Channel Layouts:
+  0x640001, 0x650002, 0x660002, 0x670002, 0x6A0002, 0x930000, 
+
+Is Audio Channel Layout Available:
+Mono    Stereo  Binau.  AU_4    Ambi.   AU_5    AU_5_0  AU_6    AU_6_0  AU_7_0  AU_7_0F AU_8    AU_5_1  AU_6_1  AU_7_1  AU_7_1F 
+X       X       X                                                                                                               
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x640001, Success - did not reset format with mis-matched layout
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x650002, Successsful
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x6A0002, Successsful
+
+# # AudioChannelLayouts (4), Output Scope:
+ChannelLayout is Writable: T
+The Unit publishes the following Channel Layouts:
+  0x650002, 0x660002, 0x670002, 0x6A0002, 
+
+Is Audio Channel Layout Available:
+Mono    Stereo  Binau.  AU_4    Ambi.   AU_5    AU_5_0  AU_6    AU_6_0  AU_7_0  AU_7_0F AU_8    AU_5_1  AU_6_1  AU_7_1  AU_7_1F 
+        X       X                                                                                                               
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x650002, Successsful
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x6A0002, Successsful
+
+* * PASS
+--------------------------------------------------
+RENDER TESTS:
+
+Input Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Output Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Render Test at 512 frames
+Slicing Render Test at 64 frames
+  PASS
+
+
+Render Test at 64 frames, sample rate: 22050 Hz
+Render Test at 137 frames, sample rate: 96000 Hz
+Render Test at 4096 frames, sample rate: 48000 Hz
+Render Test at 4096 frames, sample rate: 192000 Hz
+Render Test at 4096 frames, sample rate: 11025 Hz
+Render Test at 512 frames, sample rate: 44100 Hz
+  PASS
+
+1 to 2 Channel Render Test at 256 frames
+  PASS
+
+Checking connection semantics:
+Connection format:
+AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+  PASS
+
+Bad Max Frames - Render should fail
+  PASS
+
+Checking parameter setting
+Using AudioUnitSetParameter
+Using AudioUnitScheduleParameter
+  PASS
+
+Checking ramped parameter scheduling
+  PASS
+
+Test MIDI
+  PASS
+
+* * PASS
+--------------------------------------------------
+AU VALIDATION SUCCEEDED.
+--------------------------------------------------

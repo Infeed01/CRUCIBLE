@@ -1,0 +1,25 @@
+     passaggi per lo zero in 0.5 s: 220 (atteso 220)
+OK    intonazione del La 440
+     terza armonica del seno pulito: -125.6 dB
+OK    seno pulito con HEAT a zero
+     livello lungo HEAT: da -14.4 a -12.2 dB
+OK    volume stabile muovendo HEAT
+OK    silenzio dopo il rilascio
+OK    nessuna voce rimasta accesa
+     picco massimo su 300 patch a 8 voci: 8.00, patch mute: 0
+OK    nessun valore non valido (NaN/inf) su 300 patch casuali
+OK    livello sotto controllo anche nei casi estremi
+     dopo la picchiata: 110 cicli in 0.5 s (atteso 110)
+OK    MOTION muove il pitch della quantita giusta
+OK    MPE: il bend di un altro canale non tocca la nota
+     nota con bend MPE: 440 cicli in 0.5 s (atteso 440)
+OK    MPE: il bend sul canale della nota la sposta di un'ottava
+     inviluppo di pitch: 5 cicli tra 20 e 40 ms (attesi 4-6), 220 in 0.5 s dopo (attesi 220)
+OK    PITCH ENV: parte sotto e arriva esattamente sulla nota
+     matrice: 110 cicli in 0.25 s senza mod wheel (attesi 110), 440 in 0.5 s a fondo corsa (attesi 440)
+OK    MATRICE: Mod Wheel sposta il pitch della quantita giusta
+     LFO quadra: 132 cicli nella prima meta (attesi 132), 33 nella seconda (attesi 33)
+OK    MOTION: LFO classico (quadra) giusto in altezza e tempo
+OK    MOTION: curva a punti (lineare e con curvatura)
+     CPU: 4 note x unison 3, due filtri: 30.1% di un core (3 s di audio in 0.90 s)
+TUTTI I TEST PASSATI
