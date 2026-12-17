@@ -554,7 +554,7 @@ struct Strand
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
     int ch = 0; double press = 0, slide = 0, rnd = 0; uint64_t noteId = 0;
-    double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests];
+    double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests], msv[3] = { 0, 0, 0 }; bool msOk[3] = { false, false, false };
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
     {
@@ -572,6 +572,7 @@ struct Strand
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
         tBeats = 0; tSec = 0; press = 0; slide = 0;
+        for (int k = 0; k < 3; ++k) { msOk[k] = false; msv[k] = 0; } 
         for (int k = 0; k < 3; ++k) { sirenPh[k] = 0; for (int j = 0; j < 16; ++j) mvar[k][j] = r.next(); }
         hordeRate = 1 + 0.3 * p.horde * r.next(); hordeDepth = 1 + 0.25 * p.horde * r.next();
         for (auto& m : mod) m = 0;
@@ -812,6 +813,8 @@ private:
                 const double ph = s.sirenPh[k], tri = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph;
                 v = (1 - mo.shape) * tri + mo.shape * fastTanh (6 * tri);
             }
+            // DECLICK: i salti (Square, Saw, S&H, scalini) scivolano in circa 2 ms invece che di colpo: niente click sul filtro, sul timbro o sul volume
+            if (! s.msOk[k]) { s.msv[k] = v; s.msOk[k] = true; } else { s.msv[k] += (v - s.msv[k]) * bc.mSm; v = s.msv[k]; }
             mval[k] = v * s.hordeDepth;
             if (own) s.mod[mo.dest] += v * mo.depth * s.hordeDepth;   // stesso ordine di calcolo di prima: i suoni gia fatti restano identici
         }
@@ -940,7 +943,7 @@ private:
         double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3];
         // copia dei parametri che servono a ogni campione
         FilterParams fA, fB; int routing, waveA, waveB, forgeType, driveType;
-        double tc[4], fineA, fineB, hc0, gLv, gSh; bool lock;
+        double tc[4], fineA, fineB, hc0, gLv, gSh, mSm; bool lock;
         double amtC, amtD, fbA, forgeToA, forgeFeedback, forgeParam, forgeLevel, forgeSend, levelA, noise, bite, fmDecay, driveParam, driveMix, core, sub, sus;
     } bc {};
     void blockCoefs() noexcept
@@ -955,7 +958,7 @@ private:
         for (int i = 0; i < 4; ++i) bc.tc[i] = std::pow (TC[i], sm.temper);
         bc.fineA = std::pow (2.0, sm.fineA / 1200 + 6 * 0.0); bc.fineB = std::pow (2.0, sm.fineB / 1200 + 6 * 0.0);
         bc.hc0 = std::pow (clampd (sm.heat + 0.0, 0.0, 1.0), 1.6);
-        bc.lock = sm.levelLock; bc.gLv = 1 - std::exp (-1.0 / (0.040 * fs)); bc.gSh = 1 - std::exp (-kTwoPi * 1500.0 / fs);
+        bc.lock = sm.levelLock; bc.mSm = 1 - std::exp (-kCtl / (0.002 * fs)); bc.gLv = 1 - std::exp (-1.0 / (0.040 * fs)); bc.gSh = 1 - std::exp (-kTwoPi * 1500.0 / fs);
         bc.fA = sm.fA; bc.fB = sm.fB; bc.routing = sm.routing; bc.waveA = sm.waveA; bc.waveB = sm.waveB; bc.forgeType = sm.forgeType; bc.driveType = sm.driveType;
         bc.amtC = sm.amtC; bc.amtD = sm.amtD; bc.fbA = sm.fbA; bc.forgeToA = sm.forgeToA; bc.forgeFeedback = sm.forgeFeedback; bc.forgeParam = sm.forgeParam;
         bc.forgeLevel = sm.forgeLevel; bc.forgeSend = sm.forgeSend; bc.levelA = sm.levelA; bc.noise = sm.noise; bc.bite = sm.bite; bc.fmDecay = sm.fmDecay;

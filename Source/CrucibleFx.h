@@ -350,7 +350,7 @@ private:
     void kickLock (double& l, double& r, bool useSc) noexcept
     {
         const double sinceBeat = (beats - ffloor (beats)) * 60.0 / p.bpm;
-        const double e2 = useSc ? scEnv : (sinceBeat < 0.002 ? sinceBeat / 0.002 : std::exp (-(sinceBeat - 0.002) / std::max (0.02, p.klRel)));
+        const double e2 = useSc ? scEnv : (sinceBeat < 0.005 ? 0.5 - 0.5 * std::cos (kPi * sinceBeat / 0.005) : std::exp (-(sinceBeat - 0.005) / std::max (0.02, p.klRel)));   // duck che entra in 5 ms morbidi: niente click a ogni quarto
         const double gLow = 1 - p.klDepth * e2, gHigh = 1 - p.klDepth * e2 * (1 - p.klLows);
         const double lowL = klLp[0].tick (l), lowR = klLp[1].tick (r);
         l = lowL * gLow + (l - lowL) * gHigh; r = lowR * gLow + (r - lowR) * gHigh;
