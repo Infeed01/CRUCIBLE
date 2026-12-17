@@ -23,7 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     const juce::StringArray dists { "Tube", "Fold", "Hard Clip", "Diode", "Rectify", "Lo-Fi", "Harmonic", "Bias", "Melt" };
     const juce::StringArray filts { "Off", "LP 12", "Ladder 24", "Band", "High", "Notch", "Comb +", "Comb -", "Phaser", "Ring", "Vox" };
     const juce::StringArray poss { "Pre", "Loop", "Post" };
-    const juce::StringArray dests { "Off", "Pitch", "A Ratio", "B Ratio", "FM B > A", "A X", "A Y", "B X", "B Y", "Filter A Cutoff", "Filter B Cutoff", "HEAT", "Drive", "Forge Drive", "B Level", "Echo Mix", "Reverb Mix", "Squash", "Shift", "TEMPER" };
+    juce::StringArray dests; for (auto* d : kDestNames) dests.add (d);   // tabella in ParamMap.h
     auto f = [&l] (const juce::String& id, const juce::String& name, NR range, float def) { l.add (std::make_unique<APF> (juce::ParameterID { id, 1 }, name, range, def)); };
     auto c = [&l] (const juce::String& id, const juce::String& name, const juce::StringArray& items, int def) { l.add (std::make_unique<APC> (juce::ParameterID { id, 1 }, name, items, def)); };
     auto b = [&l] (const juce::String& id, const juce::String& name, bool def) { l.add (std::make_unique<APB> (juce::ParameterID { id, 1 }, name, def)); };
@@ -348,11 +348,54 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         }
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
+    // destinazioni "qualsiasi controllo" (dalla kDestGen0) usate da MOTION, matrice, Pressure o Slide
+    int gen[kNumGenDests]; int ng = 0;
+    {
+        bool used[kNumGenDests] = {};
+        auto mark = [&used] (float dv) { const int k = (int) std::lround (dv) - crucible::kDestGen0; if (k >= 0 && k < kNumGenDests) used[k] = true; };
+        for (pid::Id d : { pid::m1Dest, pid::m2Dest, pid::m3Dest, pid::pressDest, pid::slideDest }) mark (vals[(size_t) d]);
+        for (int k = 0; k < crucible::kNumMatrix; ++k) mark (vals[(size_t) ((int) pid::mx1Dest + 3 * k)]);
+        for (int k = 0; k < kNumGenDests; ++k) if (used[k]) gen[ng++] = k;
+    }
+    // con destinazioni di quel tipo si va a tratti di 32 campioni: prima di ogni tratto i controlli mossi si ricalcolano
+    // (valore 0..1 del controllo + modulazione), e gli effetti lavorano tratto per tratto. Senza, tutto resta come prima.
+    const double bpmNow = currentBpm.load (std::memory_order_relaxed);
+    auto modValues = [&] (Values& v2)
+    {
+        for (int q = 0; q < ng; ++q)
+        {
+            const int k = gen[q]; const double m = engine.genMod (k); if (m == 0.0) continue;
+            auto* r = params[(size_t) kGenDestIds[k]];
+            v2[(size_t) kGenDestIds[k]] = r->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, r->convertTo0to1 (vals[(size_t) kGenDestIds[k]]) + (float) m));
+        }
+    };
+    auto fxFor = [&] (const Values& v2)
+    {
+        auto f = buildFx (v2); f.bpm = bpmNow;
+        f.ecMix = juce::jlimit (0.0, 1.0, f.ecMix + engine.fxMod (0)); f.rvMix = juce::jlimit (0.0, 1.0, f.rvMix + engine.fxMod (1));
+        f.sqAmt = juce::jlimit (0.0, 1.0, f.sqAmt + engine.fxMod (2)); f.shHz += 500.0 * engine.fxMod (3); f.rsHz = engine.leadHz();
+        return f;
+    };
+    auto renderSeg = [&] (int a, int b)
+    {
+        if (ng == 0) { engine.render (L + a, R + a, b - a); return; }
+        for (int x = a; x < b; )
+        {
+            const int c = juce::jmin (32, b - x);
+            Values v2 = vals; modValues (v2);
+            engine.setParams (buildParams (v2));
+            engine.render (L + x, R + x, c);
+            fx.setParams (fxFor (v2));
+            const double hb = hostBeats < 0 ? -1.0 : hostBeats + x / getSampleRate() * bpmNow / 60.0;
+            fx.process (L + x, R + x, c, hb, haveSc ? scBuf[0].data() + x : nullptr, haveSc ? scBuf[1].data() + x : nullptr);
+            x += c;
+        }
+    };
     int pos = 0;
     for (const auto meta : midi)
     {
         const int at = juce::jlimit (0, n, meta.samplePosition);
-        if (at > pos) { engine.render (L + pos, R + pos, at - pos); pos = at; }
+        if (at > pos) { renderSeg (pos, at); pos = at; }
         const auto m = meta.getMessage();
         // MPE: il canale 1 e quello globale, gli altri portano l'espressione della singola nota
         const int ch = (mpeOn && m.getChannel() > 1) ? m.getChannel() : 0;
@@ -365,13 +408,13 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         else if (m.isController() && m.getControllerNumber() == 64) engine.setSustain (m.getControllerValue() >= 64);
         else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allNotesOff();
     }
-    if (pos < n) engine.render (L + pos, R + pos, n - pos);
+    if (pos < n) renderSeg (pos, n);
     midi.clear();
-    auto fxp = buildFx (vals); fxp.bpm = currentBpm.load (std::memory_order_relaxed);
-    fxp.ecMix = juce::jlimit (0.0, 1.0, fxp.ecMix + engine.fxMod (0)); fxp.rvMix = juce::jlimit (0.0, 1.0, fxp.rvMix + engine.fxMod (1));
-    fxp.sqAmt = juce::jlimit (0.0, 1.0, fxp.sqAmt + engine.fxMod (2)); fxp.shHz += 500.0 * engine.fxMod (3); fxp.rsHz = engine.leadHz();
-    fx.setParams (fxp);
-    fx.process (L, R, n, hostBeats, haveSc ? scBuf[0].data() : nullptr, haveSc ? scBuf[1].data() : nullptr);
+    if (ng == 0)
+    {
+        fx.setParams (fxFor (vals));
+        fx.process (L, R, n, hostBeats, haveSc ? scBuf[0].data() : nullptr, haveSc ? scBuf[1].data() : nullptr);
+    }
     for (int i = 0; i < n; ++i) { L[i] = crucible::Fx::safety (L[i]); R[i] = crucible::Fx::safety (R[i]); }
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }

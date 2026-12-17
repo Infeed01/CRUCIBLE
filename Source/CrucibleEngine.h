@@ -27,7 +27,7 @@ enum DistType { kTube = 0, kFold, kClip, kDiode, kRectify, kLoFi, kHarmonic, kBi
 enum MotionKind { kMotionSteps = 0, kMotionCurve, kMotionSiren, kMotionLfo, kMotionRandom, kMotionPoints };
 enum LfoShape { kLfoSine = 0, kLfoTriangle, kLfoSawUp, kLfoSawDown, kLfoSquare };
 constexpr int kMaxPoints = 32;
-enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kDestTemper, kNumDests };
+enum MotionDest { kDestOff = 0, kDestPitch, kDestRatioA, kDestRatioB, kDestFmBA, kDestXA, kDestYA, kDestXB, kDestYB, kDestCutA, kDestCutB, kDestHeat, kDestDrive, kDestForgeDrive, kDestLevelB, kDestEchoMix, kDestReverbMix, kDestSquash, kDestShift, kDestTemper, kDestGen0, kNumDests = kDestGen0 + 128 };   // dalla kDestGen0: controlli qualsiasi (tabella in ParamMap.h), mossi dalla nota piu recente
 
 // MOTION: un movimento che riparte a ogni nota (o gira libero) e muove una destinazione.
 // matrice di modulazione libera (stile Serum): sorgente -> destinazione, quantita
@@ -651,6 +651,7 @@ public:
     void allNotesOff() noexcept { setSustain (false); for (int n = 0; n < 128; ++n) noteOff (n); }
     // movimento dei MOTION destinato agli effetti (che sono globali): si prende dalla nota piu recente
     double fxMod (int k) const noexcept { return fxModOut[k & 3]; }
+    double genMod (int k) const noexcept { return (k >= 0 && k < kNumDests - kDestGen0) ? genModOut[k] : 0.0; }
     // frequenza della nota piu recente (per il RESONATOR); resta l'ultima quando non suona niente
     double leadHz() noexcept
     {
@@ -691,7 +692,7 @@ public:
                 outL[done + i] = (float) (aL * sm.outGain); outR[done + i] = (float) (aR * sm.outGain);
             }
             for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voiceSounding (i)) voices[i].active = false;
-            if (leadStrand >= 0 && ! strands[(size_t) leadStrand].active) { leadStrand = -1; for (auto& m : fxModOut) m = 0; }
+            if (leadStrand >= 0 && ! strands[(size_t) leadStrand].active) { leadStrand = -1; for (auto& m : fxModOut) m = 0; for (auto& m : genModOut) m = 0; }
             done += chunk;
         }
     }
@@ -699,7 +700,7 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
-    double fxModOut[4] = { 0, 0, 0, 0 }, lastLeadHz = 110.0; int leadStrand = -1;
+    double fxModOut[4] = { 0, 0, 0, 0 }, genModOut[kNumDests - kDestGen0] = {}, lastLeadHz = 110.0; int leadStrand = -1;
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {}, modWheel = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
@@ -838,7 +839,7 @@ private:
             }
             s.mod[ms.dest] += v * ms.amt;
         }
-        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k];
+        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) { for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k]; for (int k = 0; k < kNumDests - kDestGen0; ++k) genModOut[k] = s.mod[kDestGen0 + k]; }
         const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         // senza modulazione su quella destinazione il valore e lo stesso per tutte le voci: si usa quello gia calcolato per il blocco
