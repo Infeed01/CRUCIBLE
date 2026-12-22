@@ -384,7 +384,9 @@ function edInit(){const cv=$("#medc");
   for(const a of["px","py","pc"])c[a].splice(k,0,0),c[a].length=32;c.px[k]=x;c.py[k]=y;c.pc[k]=0;c.np++;edCommit()});
  cv.addEventListener("contextmenu",e=>e.preventDefault());
  for(const b of $$("[data-mm]"))b.onclick=()=>{const c=ED.c,to=b.dataset.mm;
-  if(to==="steps"&&c.kind!==0){const n=Math.min(16,ED.grid);const v=[];for(let k=0;k<n;k++)v.push(snapY(evalPts(c,(k+.5)/n),{shiftKey:false},true));c.kind=0;c.n=n;for(let k=0;k<16;k++){c.steps[k]=v[k%n];c.slide[k]=0}}
+  // CURVE e STEPS tengono ciascuna la sua forma: cambiare modalita sceglie solo quale suona (prima una si ricostruiva dall'altra e si perdeva)
+  if(to==="steps"&&c.kind!==0){c.kind=0;if(!(c.n>=1&&c.n<=16))c.n=16}
+  else if(to==="curve"&&c.kind===0&&c.np>=2){c.kind=2}
   else if(to==="curve"&&c.kind===0){const P=[];for(let k=0;k<c.n&&P.length<31;k++){P.push([k/c.n,c.steps[k],0]);if(k<c.n-1&&Math.abs(c.steps[k+1]-c.steps[k])>1e-6)P.push([(k+1)/c.n,c.steps[k],0])}P.push([1,c.steps[c.n-1],0]);setPts(c,P.slice(0,32))}
   edMode();edCommit();edEndGesture()};
  $("#medgrid").onchange=()=>{const v=+$("#medgrid").value;if(ED.c.kind===0){ED.c.n=Math.min(16,v);edCommit();edEndGesture()}else{ED.grid=v;edDraw();uiSave()}edSyncGrid()};
