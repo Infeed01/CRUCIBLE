@@ -701,7 +701,8 @@ public:
 private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
-    double fxModOut[4] = { 0, 0, 0, 0 }, genModOut[kNumDests - kDestGen0] = {}, lastLeadHz = 110.0; int leadStrand = -1;
+    double fxModOut[4] = { 0, 0, 0, 0 }, genModOut[kNumDests - kDestGen0] = {}, lastLeadHz = 110.0;
+    double leadVar[3][16] = {}; bool leadVarOk = false;   // VARIATION della nota piu recente (per CAPTURE: la variazione che senti diventa una forma Custom) int leadStrand = -1;
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {}, modWheel = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
@@ -842,7 +843,7 @@ private:
             }
             s.mod[ms.dest] += v * ms.amt;
         }
-        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) { for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k]; for (int k = 0; k < kNumDests - kDestGen0; ++k) genModOut[k] = s.mod[kDestGen0 + k]; }
+        if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) { for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k]; for (int k = 0; k < kNumDests - kDestGen0; ++k) genModOut[k] = s.mod[kDestGen0 + k]; for (int k = 0; k < 3; ++k) for (int j = 0; j < 16; ++j) leadVar[k][j] = s.mvar[k][j]; leadVarOk = true; }
         const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         // senza modulazione su quella destinazione il valore e lo stesso per tutte le voci: si usa quello gia calcolato per il blocco

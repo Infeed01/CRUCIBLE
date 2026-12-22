@@ -77,6 +77,13 @@ public:
         }
         if (any) o->setProperty ("p", juce::var (changed)); else delete changed;
         o->setProperty ("bpm", std::round (proc.currentBpm.load() * 100.0) / 100.0);
+        if (varReq >= 0)
+        {   // CAPTURE: la variazione della nota piu recente per quel MOTION
+            juce::DynamicObject::Ptr v = new juce::DynamicObject(); juce::Array<juce::var> mv;
+            for (int j = 0; j < 16; ++j) mv.add (proc.engine.leadVar[varReq][j]);
+            v->setProperty ("slot", varReq); v->setProperty ("mv", mv); v->setProperty ("ok", proc.engine.leadVarOk);
+            o->setProperty ("vc", juce::var (v.get())); varReq = -1;
+        }
         o->setProperty ("sc", proc.scLevel.load()); o->setProperty ("voices", proc.voiceCount.load()); o->setProperty ("strands", proc.strandCount.load());
         o->setProperty ("seedBusy", proc.seedBusy.load());
         o->setProperty ("preset", proc.currentPreset.load());
@@ -114,6 +121,7 @@ public:
     void handle (const juce::var& msg)
     {
         const auto t = msg.getProperty ("t", "").toString();
+        if (t == "varcap") { varReq = juce::jlimit (0, 2, (int) msg.getProperty ("slot", 0)); return; }
         if (t == "mutate") { proc.requestMutate(); return; }
         if (t == "uistate") { proc.setUiState (msg.getProperty ("s", "").toString()); return; }
         if (t == "preset") { proc.loadPreset ((int) msg.getProperty ("i", -1)); return; }
@@ -204,4 +212,5 @@ private:
     std::vector<juce::RangedAudioParameter*> params;
     std::vector<float> lastSent;
     juce::StringArray open;
+    int varReq = -1;   // CAPTURE chiesto dall'interfaccia (slot MOTION), si risponde nel tick
 };
