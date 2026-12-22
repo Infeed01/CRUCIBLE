@@ -702,7 +702,8 @@ private:
     static constexpr int kTaps = 127;
     double sr = 48000, fs = 192000; int os = 4, curQuality = 1;
     double fxModOut[4] = { 0, 0, 0, 0 }, genModOut[kNumDests - kDestGen0] = {}, lastLeadHz = 110.0;
-    double leadVar[3][16] = {}; bool leadVarOk = false;   // VARIATION della nota piu recente (per CAPTURE: la variazione che senti diventa una forma Custom) int leadStrand = -1;
+    int leadStrand = -1;
+    double leadVar[3][16] = {}; bool leadVarOk = false;   // VARIATION della nota piu recente (per CAPTURE: la variazione che senti diventa una forma Custom)
     Params p, sm; double bpm = 120, freeBeats = 0, chBend[32] = {}, chPress[32] = {}, chSlide[32] = {}, modWheel = 0;
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
