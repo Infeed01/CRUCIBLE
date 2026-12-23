@@ -1,9 +1,7 @@
-name: Prova macchine
-on: workflow_dispatch
+name: prova runner
+on: { workflow_dispatch: {} }
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    steps: [ { run: echo ok } ]
-  mac:
-    runs-on: macos-latest
-    steps: [ { run: sw_vers } ]
+  p:
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    steps: [ { run: "uname -m; sw_vers; xcodebuild -version" } ]
