@@ -65,12 +65,14 @@ public:
     void requestMutate();
 
     // preset: quelli di fabbrica (dentro il plugin) e quelli salvati dall'utente (file nella cartella dei preset)
-    struct Preset { juce::String name, category; bool user = false; Values values {}; juce::File file; };
+    struct Preset { juce::String name, category; bool user = false; Values values {}; juce::File file;
+                    std::array<int, crucible::kNumFx> order { 0, 1, 2, 3, 4, 5, 6, 7 }; };   // ordine degli effetti (preset di fabbrica: "fxo=")
     int getNumPresets() const { return (int) presets.size(); }
     const Preset& getPreset (int i) const { return presets[(size_t) i]; }
     void loadPreset (int index);
-    bool saveUserPreset (const juce::String& name);
-    bool renameUserPreset (int index, const juce::String& name);
+    bool saveUserPreset (const juce::String& name, const juce::String& category = {});
+    bool editUserPreset (int index, const juce::String& name, const juce::String& category);   // nome e categoria
+    static juce::String validCategory (const juce::String& c);
     bool deleteUserPreset (int index);
     int findUserPreset (const juce::String& name) const;
     std::atomic<int> currentPreset { -1 }, presetVersion { 0 };
@@ -117,6 +119,7 @@ private:
     std::atomic<int> pendingCategory { -1 };
     static constexpr int kMutate = 100;
     std::array<bool, pid::count> isFloat {};
+    float volNow = 1.0f;   // VOLUME applicato (scivola fino al valore nuovo)
     std::vector<Preset> presets;
     void loadFactoryPresets();
     void scanUserPresets();

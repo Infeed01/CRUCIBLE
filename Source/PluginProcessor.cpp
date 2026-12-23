@@ -152,6 +152,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
     c ("quality", "Quality", juce::StringArray { "Eco", "High" }, 1);   // Eco: meta sovracampionamento, circa meta CPU; in export si usa sempre High
     c ("mono", "Voice Mode", juce::StringArray { "Poly", "Mono", "Legato" }, 0); f ("glide", "Glide", logRange (0.0f, 2.0f, 0.15f), 0.0f);
+    f ("vol", "Volume", NR (-36.0f, 6.0f), 0.0f);   // volume finale, dopo gli effetti (OUT invece spinge dentro gli effetti)
     return l;
 }
 
@@ -297,7 +298,7 @@ void CrucibleProcessor::getFxOrder (int* order) const
 
 void CrucibleProcessor::prepareToPlay (double sampleRate, int)
 {
-    fx.prepare (sampleRate);
+    fx.prepare (sampleRate); volNow = std::pow (10.0f, raws[(size_t) pid::vol]->load() / 20.0f);
     engine.setParams (buildParams (currentValues()));
     engine.prepare (sampleRate, isNonRealtime() ? 1 : (int) std::lround (raws[(size_t) pid::quality]->load()));
 }
@@ -392,6 +393,10 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     {
         fx.setParams (fxFor (vals));
         fx.process (L, R, n, hostBeats);
+    }
+    {
+        const float to = std::pow (10.0f, vals[(size_t) pid::vol] / 20.0f), from = volNow; volNow = to;
+        if (from != 1.0f || to != 1.0f) for (int i = 0; i < n; ++i) { const float g = from + (to - from) * (float) (i + 1) / (float) n; L[i] *= g; R[i] *= g; }
     }
     for (int i = 0; i < n; ++i) { L[i] = crucible::Fx::safety (L[i]); R[i] = crucible::Fx::safety (R[i]); }
     int w = scopePos.load (std::memory_order_relaxed);
@@ -647,7 +652,7 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
         if (chance ({ .08, .08, .1, .05, .05, .2, .1, .5 })) { S (chOn, 1); PK (chPattern, { 0xB6DB, 0xEEEE, 0xAAAA, 0xDB6D, 0xEFEF, 0x5555, 0xD6B5 }); S (chRate, 1); U (chDepth, .7, 1); U (chSmooth, .05, .3); }
         if (chance ({ .2, .4, 0, .5, .3, .3, .1, .4 })) { S (wdOn, 1); U (wdAmt, .3, .8); U (wdRate, .2, .6); }
         if (chance ({ .15, .1, 0, .2, .2, .3, .3, .15 })) { S (rsOn, 1); PK (rsMat, { 0, 1, 2, 3 }); PK (rsTune, { 0, 0, 7, 12, -12 }); U (rsDecay, .3, .7); U (rsBright, .3, .8); U (rsMix, .2, .45); }
-        if (chance ({ .25, .2, .5, .05, .1, .25, .5, .25 })) { S (clOn, 1); U (clDrive, 3, 8); U (clHard, .2, .6); }
+        if (chance ({ .25, .2, .5, .05, .1, .25, .5, .25 })) { S (clOn, 1); U (clDrive, 3, 8); U (clHard, .2, .6); S (vol, -6); }
     }
     return v;
 }
@@ -671,10 +676,18 @@ void CrucibleProcessor::loadFactoryPresets()
         for (auto& t : kv)
         {
             const auto id = t.upToFirstOccurrenceOf ("=", false, false);
+            if (id == "fxo") { const auto d = t.fromFirstOccurrenceOf ("=", false, false); if (d.length() == crucible::kNumFx) for (int i = 0; i < crucible::kNumFx; ++i) p.order[(size_t) i] = juce::jlimit (0, (int) crucible::kNumFx - 1, (int) (d[i] - '0')); continue; }
             for (int i = 0; i < pid::count; ++i) if (id == pid::names[i]) { p.values[(size_t) i] = t.fromFirstOccurrenceOf ("=", false, false).getFloatValue(); break; }
         }
         presets.push_back (std::move (p));
     }
+}
+
+// categoria di un preset tuo: una di quelle di fabbrica, altrimenti USER
+juce::String CrucibleProcessor::validCategory (const juce::String& c)
+{
+    static const juce::StringArray ok { "SCREECH", "LEAD", "ACID", "BASS", "STAB", "PLUCK", "PAD", "SEQUENCE", "FX", "DRUMS" };
+    return ok.contains (c) ? c : juce::String ("USER");
 }
 
 void CrucibleProcessor::scanUserPresets()
@@ -682,7 +695,7 @@ void CrucibleProcessor::scanUserPresets()
     presets.erase (std::remove_if (presets.begin(), presets.end(), [] (const Preset& p) { return p.user; }), presets.end());
     auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.crucible");
     files.sort();
-    for (auto& f : files) { Preset p; p.user = true; p.category = "USER"; p.name = f.getFileNameWithoutExtension(); p.file = f; presets.push_back (std::move (p)); }
+    for (auto& f : files) { Preset p; p.user = true; p.category = "USER"; p.name = f.getFileNameWithoutExtension(); p.file = f; if (auto x = juce::parseXML (f)) p.category = validCategory (x->getStringAttribute ("category")); presets.push_back (std::move (p)); }
     presetVersion.fetch_add (1);
 }
 
@@ -710,17 +723,17 @@ void CrucibleProcessor::loadPreset (int index)
             const float nv = r->convertTo0to1 (p.values[(size_t) i]);
             if (std::abs (nv - r->getValue()) > 1.0e-6f) { r->beginChangeGesture(); r->setValueNotifyingHost (nv); r->endChangeGesture(); }
         }
-        int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
-        setFxOrder (order);
+        setFxOrder (p.order.data());
     }
     currentPreset.store (index);
 }
 
-bool CrucibleProcessor::saveUserPreset (const juce::String& name)
+bool CrucibleProcessor::saveUserPreset (const juce::String& name, const juce::String& category)
 {
     const auto clean = juce::File::createLegalFileName (name.trim()).substring (0, 40);
     if (clean.isEmpty()) return false;
     auto xml = stateXml(); if (xml == nullptr) return false;
+    { const int old = findUserPreset (clean); xml->setAttribute ("category", validCategory (category.isEmpty() && old >= 0 ? presets[(size_t) old].category : category)); }   // risalvando con lo stesso nome la categoria resta
     const auto folder = userPresetFolder(); folder.createDirectory();
     const auto file = folder.getChildFile (clean + ".crucible");
     if (! file.replaceWithText (xml->toString())) return false;
@@ -735,15 +748,23 @@ int CrucibleProcessor::findUserPreset (const juce::String& name) const
     return -1;
 }
 
-bool CrucibleProcessor::renameUserPreset (int index, const juce::String& name)
+bool CrucibleProcessor::editUserPreset (int index, const juce::String& name, const juce::String& category)
 {
     if (index < 0 || index >= (int) presets.size() || ! presets[(size_t) index].user) return false;
+    const auto old = presets[(size_t) index];   // copia: l'elenco si rifa piu sotto
     const auto clean = juce::File::createLegalFileName (name.trim()).substring (0, 40);
-    const auto from = presets[(size_t) index].file; const auto to = from.getSiblingFile (clean + ".crucible");
-    if (clean.isEmpty() || clean == presets[(size_t) index].name) return false;
+    const auto to = old.file.getSiblingFile (clean + ".crucible");
+    if (clean.isEmpty()) return false;
     // nome gia usato da un altro preset: non si sovrascrive (cambiare solo maiuscole e minuscole va bene)
-    if (to.existsAsFile() && ! clean.equalsIgnoreCase (presets[(size_t) index].name)) return false;
-    if (! from.moveFileTo (to)) return false;
+    if (to.existsAsFile() && ! clean.equalsIgnoreCase (old.name)) return false;
+    const auto cat = validCategory (category);
+    if (cat != old.category)
+    {
+        auto xml = juce::parseXML (old.file); if (xml == nullptr) return false;
+        xml->setAttribute ("category", cat);
+        if (! old.file.replaceWithText (xml->toString())) return false;
+    }
+    if (clean != old.name && ! old.file.moveFileTo (to)) return false;
     const int cur = currentPreset.load(); const bool wasCur = cur == index;
     const juce::String curName = cur >= 0 && cur < (int) presets.size() && presets[(size_t) cur].user ? presets[(size_t) cur].name : juce::String();
     scanUserPresets();
@@ -784,7 +805,7 @@ void CrucibleProcessor::loadTaste()
                     if (auto* ids = parsed.getProperty ("ids", juce::var()).getArray()) for (auto& n : *ids) names.add (n.toString());
                     else
                     {   // file vecchi senza nomi: l'elenco di allora si ricava togliendo i controlli aggiunti dopo
-                        for (int i = 0; i < pid::count; ++i) if (i != pid::mono && i != pid::glide) names.add (pid::names[i]);
+                        for (int i = 0; i < pid::count; ++i) if (i < pid::mono) names.add (pid::names[i]);
                         { int at = names.indexOf ("quality"); for (auto* a : { "klOn", "klDepth", "klRel", "klLows", "klSrc", "klSens" }) names.insert (at++, a); }   // KICK LOCK allora c'era
                         static const char* added[3][2] = { { "lvlLock", "lvlLock" }, { "klSrc", "klSens" }, { "noise", "noiseDec" } };
                         for (int g = 0; g < 3 && names.size() > vec->size(); ++g) for (auto* a : added[g]) names.removeString (a);

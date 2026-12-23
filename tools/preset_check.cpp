@@ -18,10 +18,11 @@ int main (int argc, char** argv)
     {
         char* cat = strtok (line, "|"); char* name = strtok (nullptr, "|"); char* rest = strtok (nullptr, "\n");
         if (! cat || ! name || ! rest) continue;
-        float v[pid::count]; bool seen[pid::count] = {}; int missing = 0;
+        float v[pid::count]; bool seen[pid::count] = {}; int missing = 0; int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
         for (char* tok = strtok (rest, " "); tok; tok = strtok (nullptr, " "))
         {
             char* eq = strchr (tok, '='); if (! eq) continue; *eq = 0;
+            if (! strcmp (tok, "fxo")) { for (int i = 0; i < crucible::kNumFx && eq[1 + i]; ++i) order[i] = eq[1 + i] - '0'; continue; }
             auto it = idx.find (tok); if (it == idx.end()) { fprintf (stderr, "id sconosciuto %s in %s\n", tok, name); return 3; }
             v[it->second] = (float) atof (eq + 1); seen[it->second] = true;
         }
@@ -76,7 +77,7 @@ int main (int argc, char** argv)
         if (argc > 3 && std::string (argv[3]) == "zap")    // note mono riattaccate in fa minore: si sente l'inviluppo del pitch a ogni attacco
         { ev.clear(); beats = 16; note (0, 3.9, 70); note (4, 1.9, 70); note (6, 1.9, 72); note (8, 3.9, 68); note (12, 1.9, 70); note (14, 1.6, 65); }
         std::sort (ev.begin(), ev.end(), [] (const Ev& a, const Ev& b) { return a.beat < b.beat; });
-        MotionData md[3]; int order[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) order[i] = i;
+        MotionData md[3];
         crucible::Engine e; e.setParams (paramsFromValues (v, md)); e.prepare (SR); e.setTempo (BPM);
         crucible::Fx fx; fx.prepare (SR); auto q = fxFromValues (v, order); q.bpm = BPM; fx.setParams (q);
         const int N = (int) (beats * 60.0 / BPM * SR); std::vector<float> L ((size_t) N), R ((size_t) N), M ((size_t) N); size_t ei = 0; int pos = 0;
@@ -86,6 +87,7 @@ int main (int argc, char** argv)
             while (ei < ev.size() && ev[ei].beat <= beat) { if (ev[ei].on) e.noteOn (ev[ei].note, 1.0); else e.noteOff (ev[ei].note); ++ei; }
             const int n = std::min (64, N - pos); e.render (L.data() + pos, R.data() + pos, n); fx.process (L.data() + pos, R.data() + pos, n, beat); pos += n;
         }
+        { const float g = (float) std::pow (10.0, v[pid::vol] / 20.0); for (auto& x : L) x *= g; for (auto& x : R) x *= g; }
         double pk = 0; for (int i = 0; i < N; ++i) { M[(size_t) i] = 0.5f * (L[(size_t) i] + R[(size_t) i]); pk = std::max ({ pk, (double) std::abs (L[(size_t) i]), (double) std::abs (R[(size_t) i]) }); }
         const auto ft = seed::analyze (M.data(), N, SR);
         // livello della parte che suona (sopra -40 dB dal picco)

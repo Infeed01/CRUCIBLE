@@ -126,8 +126,8 @@ public:
         if (t == "mutate") { proc.requestMutate(); return; }
         if (t == "uistate") { proc.setUiState (msg.getProperty ("s", "").toString()); return; }
         if (t == "preset") { proc.loadPreset ((int) msg.getProperty ("i", -1)); return; }
-        if (t == "savePreset") { proc.saveUserPreset (msg.getProperty ("name", "").toString()); return; }
-        if (t == "renPreset") { presetMsg = proc.renameUserPreset ((int) msg.getProperty ("i", -1), msg.getProperty ("name", "").toString()) ? "Preset renamed." : "Not renamed: that name is empty or already used."; return; }
+        if (t == "savePreset") { proc.saveUserPreset (msg.getProperty ("name", "").toString(), msg.getProperty ("cat", "").toString()); return; }
+        if (t == "renPreset") { presetMsg = proc.editUserPreset ((int) msg.getProperty ("i", -1), msg.getProperty ("name", "").toString(), msg.getProperty ("cat", "").toString()) ? "Preset updated." : "Not changed: that name is empty or already used."; return; }
         if (t == "delPreset") { presetMsg = proc.deleteUserPreset ((int) msg.getProperty ("i", -1)) ? "Preset moved to the Trash. The sound stays loaded." : "This preset could not be deleted."; return; }
         if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }
         if (t == "rate") { proc.rateCurrent ((bool) msg.getProperty ("like", false)); return; }
