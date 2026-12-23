@@ -2,6 +2,6 @@ name: prova runner
 on: { workflow_dispatch: {} }
 jobs:
   p:
-    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     steps: [ { run: "uname -m; sw_vers; xcodebuild -version" } ]
