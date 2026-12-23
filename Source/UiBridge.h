@@ -80,14 +80,15 @@ public:
         if (varReq >= 0)
         {   // CAPTURE: la variazione della nota piu recente per quel MOTION
             juce::DynamicObject::Ptr v = new juce::DynamicObject(); juce::Array<juce::var> mv;
-            for (int j = 0; j < 16; ++j) mv.add (proc.engine.leadVar[varReq][j]);
-            v->setProperty ("slot", varReq); v->setProperty ("mv", mv); v->setProperty ("ok", proc.engine.leadVarOk);
+            for (int j = 0; j < 16; ++j) mv.add (proc.leadVar[varReq][j].load());
+            v->setProperty ("slot", varReq); v->setProperty ("mv", mv); v->setProperty ("ok", proc.leadVarOk.load());
             o->setProperty ("vc", juce::var (v.get())); varReq = -1;
         }
-        o->setProperty ("sc", proc.scLevel.load()); o->setProperty ("voices", proc.voiceCount.load()); o->setProperty ("strands", proc.strandCount.load());
+        o->setProperty ("voices", proc.voiceCount.load()); o->setProperty ("strands", proc.strandCount.load());
         o->setProperty ("seedBusy", proc.seedBusy.load());
         o->setProperty ("preset", proc.currentPreset.load());
         if (const int pv = proc.presetVersion.load(); pv != lastPresetVersion) { lastPresetVersion = pv; o->setProperty ("presets", presetList()); }
+        if (presetMsg.isNotEmpty()) { o->setProperty ("msg", presetMsg); presetMsg.clear(); }
         o->setProperty ("likes", proc.tasteLikes.load());
         o->setProperty ("dislikes", proc.tasteDislikes.load());
         if (const int sd = proc.seedDone.load(); sd != lastSeedDone) { lastSeedDone = sd; o->setProperty ("seedDone", true); }
@@ -126,6 +127,8 @@ public:
         if (t == "uistate") { proc.setUiState (msg.getProperty ("s", "").toString()); return; }
         if (t == "preset") { proc.loadPreset ((int) msg.getProperty ("i", -1)); return; }
         if (t == "savePreset") { proc.saveUserPreset (msg.getProperty ("name", "").toString()); return; }
+        if (t == "renPreset") { presetMsg = proc.renameUserPreset ((int) msg.getProperty ("i", -1), msg.getProperty ("name", "").toString()) ? "Preset renamed." : "Not renamed: that name is empty or already used."; return; }
+        if (t == "delPreset") { presetMsg = proc.deleteUserPreset ((int) msg.getProperty ("i", -1)) ? "Preset moved to the Trash. The sound stays loaded." : "This preset could not be deleted."; return; }
         if (t == "seed") { proc.requestSeed ((int) msg.getProperty ("cat", 0)); return; }
         if (t == "rate") { proc.rateCurrent ((bool) msg.getProperty ("like", false)); return; }
         if (t == "fxorder")
@@ -212,5 +215,6 @@ private:
     std::vector<juce::RangedAudioParameter*> params;
     std::vector<float> lastSent;
     juce::StringArray open;
+    juce::String presetMsg;   // esito di rinomina o cancellazione, mostrato nella pagina
     int varReq = -1;   // CAPTURE chiesto dall'interfaccia (slot MOTION), si risponde nel tick
 };

@@ -7,7 +7,7 @@
 #include <array>
 #include <atomic>
 
-class CrucibleProcessor : public juce::AudioProcessor, public juce::VST3ClientExtensions
+class CrucibleProcessor : public juce::AudioProcessor
 {
 public:
     using Values = std::array<float, pid::count>;   // valori "veri" (non normalizzati) di tutti i parametri
@@ -18,7 +18,6 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    bool getPluginHasMainInput() const override { return false; }   // VST3: l'ingresso e un sidechain, non un ingresso principale
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -48,15 +47,14 @@ public:
     std::array<std::atomic<float>, kScope> scope {};
     std::atomic<int> scopePos { 0 }, voiceCount { 0 }, strandCount { 0 };
     std::atomic<double> currentBpm { 120.0 };
-    std::atomic<float> scLevel { 0.0f };   // picco del sidechain che arriva dall'host (per l'interfaccia)
-    std::array<std::vector<float>, 2> scBuf;
+    std::atomic<float> leadVar[3][16] {}; std::atomic<bool> leadVarOk { false };   // VARIATION della nota piu recente, per CAPTURE
 
     // MOTION disegnati a mano (forma "Custom")
     void setMotionData (int slot, const MotionData&);
     MotionData getMotionData (int slot) const;
     std::atomic<int> motionVersion { 0 };
 
-    // ordine degli effetti (KICK LOCK e sempre l'ultimo)
+    // ordine degli effetti
     void setFxOrder (const int* order);
     void getFxOrder (int* order) const;
     std::atomic<int> fxVersion { 0 };
@@ -72,6 +70,9 @@ public:
     const Preset& getPreset (int i) const { return presets[(size_t) i]; }
     void loadPreset (int index);
     bool saveUserPreset (const juce::String& name);
+    bool renameUserPreset (int index, const juce::String& name);
+    bool deleteUserPreset (int index);
+    int findUserPreset (const juce::String& name) const;
     std::atomic<int> currentPreset { -1 }, presetVersion { 0 };
     std::atomic<bool> seedBusy { false };
     std::atomic<int> seedDone { 0 }, tasteLikes { 0 }, tasteDislikes { 0 };

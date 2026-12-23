@@ -1,6 +1,7 @@
 // CRUCIBLE - sezione effetti globale (senza JUCE). Lavora alla frequenza dell'host, dopo le voci.
 // SQUASH (multibanda su e giu), SHIFT (frequency shifter), CHOP (gate a 16 scalini), ECHO e REVERB con DUCK,
-// WIDE, RESONATOR (risonanze intonate sulla nota), CLIP e KICK LOCK (duck a tempo su ogni quarto). Ordine libero; KICK LOCK sempre in fondo.
+// WIDE, RESONATOR (risonanze intonate sulla nota) e CLIP. Ordine libero.
+// Niente click: le manopole scivolano in pochi millisecondi, accendere, spegnere o cambiare tipo passa per una sfumata.
 #pragma once
 #include "CrucibleEngine.h"
 
@@ -20,7 +21,6 @@ struct FxParams
     bool wdOn = false; double wdAmt = 0.5, wdRate = 0.4, wdLink = 0;
     bool rsOn = false; double rsTune = 0, rsDecay = 0.5, rsBright = 0.5, rsMix = 0.4, rsLink = 0; int rsMat = 1; double rsHz = 110;   // rsHz: nota suonata (la passa il plugin)
     bool clOn = false; double clDrive = 6, clHard = 0.3, clLink = 0;
-    bool klOn = false; double klDepth = 0.8, klRel = 0.15, klLows = 0; int klSrc = 0; double klSens = 0.35;   // klSrc: 0 = a tempo, 1 = sidechain
 };
 
 class Fx
@@ -44,8 +44,7 @@ public:
         int rn = 1; while (rn < (int) (sr / 25.0) + 8) rn <<= 1;
         for (auto& ch : rsBuf) for (auto& b : ch) b.assign ((size_t) rn, 0.0f);
         rsMask = rn - 1; rsW = 0;
-        for (int c = 0; c < 2; ++c) { xl1[c].set (160, sr, false); xl2[c] = xl1[c]; xh1[c].set (160, sr, true); xh2[c] = xh1[c]; ml1[c].set (2500, sr, false); ml2[c] = ml1[c]; mh1[c].set (2500, sr, true); mh2[c] = mh1[c];
-                                      klLp[c].set (200, sr, false); wideHp[c].set (180, sr, true); }
+        for (int c = 0; c < 2; ++c) { xl1[c].set (160, sr, false); xl2[c] = xl1[c]; xh1[c].set (160, sr, true); xh2[c] = xh1[c]; ml1[c].set (2500, sr, false); ml2[c] = ml1[c]; mh1[c].set (2500, sr, true); mh2[c] = mh1[c]; wideHp[c].set (180, sr, true); }
         reset();
     }
     void reset()
@@ -56,53 +55,119 @@ public:
         for (auto& b : preBuf) std::fill (b.begin(), b.end(), 0.0f);
         for (auto& b : wideBuf) std::fill (b.begin(), b.end(), 0.0f);
         for (auto& ch : rsBuf) for (auto& b : ch) std::fill (b.begin(), b.end(), 0.0f);
-        for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); klLp[c].reset(); scEnv = 0; wideHp[c].reset(); rvHp[c] = 0; ecLp[c] = ecHp[c] = 0; }
+        for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); wideHp[c].reset(); rvHp[c] = 0; ecLp[c] = ecHp[c] = 0; }
         for (auto& e : sqEnv) e = 1e-3;
         sqIn = sqOut = 1e-4; sqMake = 1;
         std::memset (hil, 0, sizeof (hil)); hilDelay[0] = hilDelay[1] = 0; shPhase = 0;
         chopGain = 1; ecDuckEnv = rvDuckEnv = 0; widePh = 0;
         for (auto& d : rvLp) d = 0;
         for (auto& ch : rsLp) for (auto& v : ch) v = 0;
-        rsHzS = 0; rsGain = 0; beats = 0;
+        rsHzS = 0; rsGain = 0; beats = 0; prD = -1; snap = true; moving = false; orderG = 1;
+        kFast = 1 - std::exp (-1.0 / (0.003 * sr)); kSlow = 1 - std::exp (-1.0 / (0.04 * sr));
     }
-    void setParams (const FxParams& np) noexcept { p = np; }
-    // se l'host suona passa la posizione in battiti dell'inizio del blocco, altrimenti un numero negativo
-    // scL/scR: il segnale di sidechain (la cassa), se l'host lo manda; altrimenti nullptr
-    void process (float* L, float* R, int n, double hostBeats, const float* scL = nullptr, const float* scR = nullptr) noexcept
+    // il primo giro dopo prepare/reset prende i valori cosi come sono; dopo, quelli continui scivolano (step) e gli altri passano per una sfumata (runFx)
+    void setParams (const FxParams& np) noexcept
     {
-        const bool useSc = p.klSrc == 1;   // in SIDECHAIN senza segnale dall'host non c'e duck (non si torna al tempo di nascosto)
-        // SENS: a che livello della cassa il duck e completo (da 0 dB a -36 dB)
-        const double scGain = std::pow (10.0, 36.0 * p.klSens / 20.0), scAtt = 1 - std::exp (-1.0 / (0.001 * sr)), scRel = std::exp (-1.0 / (std::max (0.02, p.klRel) * sr));
+        tg = np;
+        if (snap)
+        {
+            p = np; snap = false; pingG = np.ecPing ? 1 : 0;
+            for (int k = 0; k < kNumFx; ++k) { st[k].want = st[k].active = isOn (np, k); st[k].g = st[k].in = 1; st[k].warm = 0; }
+            return;
+        }
+        // subito: tempo, nota, disegno del CHOP (hanno gia la loro sfumata)
+        p.bpm = np.bpm; p.rsHz = np.rsHz; p.rsTune = np.rsTune; p.rvPre = np.rvPre; p.ecBeats = np.ecBeats; p.chBeats = np.chBeats; p.chPattern = np.chPattern; p.ecPing = np.ecPing; p.rsOn = np.rsOn;
+        for (int k = 0; k < kNumFx; ++k) st[k].want = isOn (np, k);
+        moving = false;
+        for (auto m : kSmooth) if (p.*m != tg.*m) moving = true;
+        if (p.rvSize != tg.rvSize) moving = true;
+    }
+    // se l'host suona passa la posizione in battiti dell'inizio del blocco, altrimenti un numero negativo
+    void process (float* L, float* R, int n, double hostBeats) noexcept
+    {
         if (hostBeats >= 0) beats = hostBeats;
         const double dBeat = p.bpm / 60.0 / sr;
         for (int i = 0; i < n; ++i)
         {
             double l = L[i], r = R[i];
-            for (int k = 0; k < kNumFx; ++k)
-                switch (p.order[k])
-                {
-                    case kFxSquash: if (p.sqOn) squash (l, r); break;
-                    case kFxShift:  if (p.shOn) shift (l, r); break;
-                    case kFxChop:   if (p.chOn) chop (l, r); break;
-                    case kFxEcho:   if (p.ecOn) echo (l, r); break;
-                    case kFxReverb: if (p.rvOn) reverb (l, r); break;
-                    case kFxWide:   if (p.wdOn) wide (l, r); break;
-                    case kFxResonator: resonator (l, r); break;
-                    case kFxClip:   if (p.clOn) clip (l, r); break;
-                    default: break;
-                }
-            if (useSc)
-            {   // inseguitore della cassa: sale in 1 ms, scende con RELEASE
-                const double in = scL == nullptr ? 0.0 : std::min (1.0, scGain * std::max (std::abs ((double) scL[i]), std::abs ((double) (scR ? scR[i] : scL[i]))));
-                scEnv = in > scEnv ? scEnv + (in - scEnv) * scAtt : std::max (in, scEnv * scRel);
+            if (moving) step();
+            bool reorder = false; for (int k = 0; k < kNumFx; ++k) reorder = reorder || p.order[k] != tg.order[k];
+            for (int k = 0; k < kNumFx; ++k) runFx (p.order[k], l, r);
+            if (reorder || orderG < 1)
+            {   // ordine cambiato: si sfuma, si cambia a volume zero, si risale
+                orderG = clampd (orderG + (reorder ? -1.0 : 1.0) / (0.004 * sr), 0.0, 1.0); const double g = orderG * orderG * (3 - 2 * orderG); l *= g; r *= g;
+                if (reorder && orderG <= 0) std::copy (tg.order, tg.order + kNumFx, p.order);
             }
-            if (p.klOn) kickLock (l, r, useSc);
             L[i] = (float) l; R[i] = (float) r;
             beats += dBeat;
         }
     }
 
 private:
+    // ---- sfumate
+    struct State { bool active = false, want = false; double g = 1, in = 1; int warm = 0; } st[kNumFx];   // g: quanto se ne sente; in: ingresso degli effetti con memoria, che parte da zero
+    FxParams tg; bool snap = true, moving = false; double kFast = 0.01, kSlow = 0.001, orderG = 1, pingG = 1, prD = -1;
+    static constexpr double FxParams::* kSmooth[] = { &FxParams::heat, &FxParams::sqAmt, &FxParams::sqSpeed, &FxParams::sqBright, &FxParams::sqLink, &FxParams::shHz, &FxParams::shMix, &FxParams::shLink,
+        &FxParams::chDepth, &FxParams::chSmooth, &FxParams::chLink, &FxParams::ecFeedback, &FxParams::ecBurn, &FxParams::ecTone, &FxParams::ecMix, &FxParams::ecDuck, &FxParams::ecDuckRel, &FxParams::ecLink,
+        &FxParams::rvDecay, &FxParams::rvTone, &FxParams::rvLowCut, &FxParams::rvMix, &FxParams::rvDuck, &FxParams::rvDuckRel, &FxParams::rvLink, &FxParams::wdAmt, &FxParams::wdRate, &FxParams::wdLink,
+        &FxParams::rsDecay, &FxParams::rsBright, &FxParams::rsMix, &FxParams::rsLink, &FxParams::clDrive, &FxParams::clHard, &FxParams::clLink };
+    void step() noexcept
+    {
+        moving = false;
+        auto go = [this] (double& v, double t, double k) { if (v == t) return; v += (t - v) * k; if (std::abs (t - v) < 1e-6 * (1 + std::abs (t))) v = t; else moving = true; };
+        for (auto m : kSmooth) go (p.*m, tg.*m, kFast);
+        go (p.rvSize, tg.rvSize, kSlow);   // la grandezza sposta i ritardi: piu lenta
+    }
+    static bool isOn (const FxParams& q, int k) noexcept
+    {
+        switch (k) { case kFxSquash: return q.sqOn; case kFxShift: return q.shOn; case kFxChop: return q.chOn; case kFxEcho: return q.ecOn; case kFxReverb: return q.rvOn; case kFxWide: return q.wdOn; case kFxResonator: return q.rsOn; default: return q.clOn; }
+    }
+    bool typePending (int k) const noexcept { return (k == kFxReverb && p.rvType != tg.rvType) || (k == kFxShift && p.shSpread != tg.shSpread) || (k == kFxResonator && p.rsMat != tg.rsMat); }
+    // prima di riaccendere (o cambiare tipo): memoria pulita, cosi non torna fuori la coda di prima, e il tipo nuovo
+    void wake (int k) noexcept
+    {
+        auto zero = [] (std::vector<float>& b) { std::fill (b.begin(), b.end(), 0.0f); };
+        double warm = 0;
+        switch (k)
+        {
+            case kFxSquash: for (int c = 0; c < 2; ++c) { xl1[c].reset(); xl2[c].reset(); xh1[c].reset(); xh2[c].reset(); ml1[c].reset(); ml2[c].reset(); mh1[c].reset(); mh2[c].reset(); }
+                            for (auto& e : sqEnv) e = 1e-3; sqIn = sqOut = 1e-4; sqMake = 1; warm = 0.03; break;
+            case kFxShift:  std::memset (hil, 0, sizeof (hil)); hilDelay[0] = hilDelay[1] = 0; p.shSpread = tg.shSpread; warm = 0.005; break;
+            case kFxChop:   chopGain = 1; break;
+            case kFxEcho:   zero (echoBuf[0]); zero (echoBuf[1]); for (int c = 0; c < 2; ++c) ecLp[c] = ecHp[c] = 0; ecDuckEnv = 0; break;
+            case kFxReverb: for (auto& b : rvLine) zero (b); for (auto& b : rvAp) zero (b); for (auto& b : preBuf) zero (b); for (auto& d : rvLp) d = 0; rvHp[0] = rvHp[1] = 0; rvDuckEnv = 0; p.rvType = tg.rvType; break;
+            case kFxWide:   zero (wideBuf[0]); wideHp[0].reset(); warm = 0.02; break;
+            case kFxResonator: for (auto& ch : rsBuf) for (auto& b : ch) zero (b); for (auto& ch : rsLp) for (auto& v : ch) v = 0; rsHzS = 0; rsGain = 0; p.rsMat = tg.rsMat; warm = 0.04; break;
+            default: break;
+        }
+        st[k].warm = (int) (warm * sr); st[k].in = 0;
+    }
+    void runFx (int k, double& l, double& r) noexcept
+    {
+        auto& s = st[k];
+        if (! s.active) { if (! s.want) return; wake (k); s.active = true; s.g = 0; }
+        const double x = l, y = r; const bool fadeIn = s.in < 1 && (k == kFxEcho || k == kFxReverb || k == kFxWide || k == kFxResonator);
+        double a = 1; if (fadeIn) { s.in = std::min (1.0, s.in + 1.0 / (0.01 * sr)); a = s.in * s.in * (3 - 2 * s.in); l *= a; r *= a; }
+        switch (k)
+        {
+            case kFxSquash: squash (l, r); break;
+            case kFxShift:  shift (l, r); break;
+            case kFxChop:   chop (l, r); break;
+            case kFxEcho:   echo (l, r); break;
+            case kFxReverb: reverb (l, r); break;
+            case kFxWide:   wide (l, r); break;
+            case kFxResonator: resonator (l, r); break;
+            default:        clip (l, r); break;
+        }
+        if (fadeIn) { l += x * (1 - a); r += y * (1 - a); }
+        const bool pend = typePending (k), up = s.want && ! pend;
+        if (up && s.g >= 1) return;
+        if (s.warm > 0 && up) --s.warm; else s.g = clampd (s.g + (up ? 1.0 : -1.0) / (0.008 * sr), 0.0, 1.0);
+        const double g = s.g * s.g * (3 - 2 * s.g);
+        l = x + g * (l - x); r = y + g * (r - y);
+        if (! up && s.g <= 0) { if (s.want) wake (k); else s.active = false; }
+    }
+
     double sr = 48000, beats = 0; FxParams p;
     double amt (double a, double link) const noexcept { return clampd (a + link * p.heat, 0.0, 1.0); }
 
@@ -197,8 +262,9 @@ private:
             ecLp[c] += lpK * (d[c] - ecLp[c]); ecHp[c] += hpK * (ecLp[c] - ecHp[c]);
             fb[c] = fastTanh (drv * (ecLp[c] - ecHp[c])) / drv * p.ecFeedback * (1 + 0.25 * p.ecBurn);
         }
-        if (p.ecPing) { echoBuf[0][(size_t) echoW] = (float) (0.5 * (l + r) + fb[1]); echoBuf[1][(size_t) echoW] = (float) fb[0]; }
-        else          { echoBuf[0][(size_t) echoW] = (float) (l + fb[0]); echoBuf[1][(size_t) echoW] = (float) (r + fb[1]); }
+        if (const double t = p.ecPing ? 1.0 : 0.0; pingG != t) pingG = t > pingG ? std::min (1.0, pingG + 1.0 / (0.008 * sr)) : std::max (0.0, pingG - 1.0 / (0.008 * sr));
+        const double pp[2] = { 0.5 * (l + r) + fb[1], fb[0] }, st2[2] = { l + fb[0], r + fb[1] };
+        for (int c = 0; c < 2; ++c) echoBuf[c][(size_t) echoW] = (float) (pingG >= 1 ? pp[c] : pingG <= 0 ? st2[c] : st2[c] + pingG * (pp[c] - st2[c]));
         echoW = (echoW + 1) & echoMask;
         const double g = amt (p.ecMix, p.ecLink) * duckGain (ecDuckEnv, std::max (std::abs (l), std::abs (r)), p.ecDuck, p.ecDuckRel, sr);
         l += d[0] * g; r += d[1] * g;
@@ -224,8 +290,11 @@ private:
         const auto& t = rvType (p.rvType);
         // pre-delay e taglio dei bassi sull'ingresso
         preBuf[0][(size_t) preW] = (float) l; preBuf[1][(size_t) preW] = (float) r;
-        const int pd = (int) clampd (p.rvPre * sr, 0.0, (double) preMask - 1);
-        double in[2] = { preBuf[0][(size_t) ((preW - pd) & preMask)], preBuf[1][(size_t) ((preW - pd) & preMask)] };
+        const double pdT = std::floor (clampd (p.rvPre * sr, 0.0, (double) preMask - 2));
+        if (prD < 0) prD = pdT; else if (prD != pdT) { prD += (pdT - prD) * kSlow; if (std::abs (pdT - prD) < 1e-3) prD = pdT; }
+        const int pd = (int) prD; const double pf = prD - pd;
+        double in[2];
+        for (int c = 0; c < 2; ++c) { in[c] = preBuf[c][(size_t) ((preW - pd) & preMask)]; if (pf > 0) in[c] += pf * (preBuf[c][(size_t) ((preW - pd - 1) & preMask)] - in[c]); }
         preW = (preW + 1) & preMask;
         const double hpK = 1 - std::exp (-kTwoPi * clampd (p.rvLowCut, 20.0, 1000.0) / sr);
         for (int c = 0; c < 2; ++c) { rvHp[c] += hpK * (in[c] - rvHp[c]); in[c] -= rvHp[c]; }
@@ -341,19 +410,6 @@ private:
         if (a <= 2.0f) return x;
         const float y = 2.0f + 2.0f * (float) std::tanh ((a - 2.0f) * 0.5f);
         return x < 0 ? -y : y;
-    }
-private:
-
-    // ---- KICK LOCK: abbassa il suono a ogni quarto e lo fa risalire (per stare sotto il kick senza sidechain)
-    Biquad klLp[2];
-    double scEnv = 0;
-    void kickLock (double& l, double& r, bool useSc) noexcept
-    {
-        const double sinceBeat = (beats - ffloor (beats)) * 60.0 / p.bpm;
-        const double e2 = useSc ? scEnv : (sinceBeat < 0.005 ? 0.5 - 0.5 * std::cos (kPi * sinceBeat / 0.005) : std::exp (-(sinceBeat - 0.005) / std::max (0.02, p.klRel)));   // duck che entra in 5 ms morbidi: niente click a ogni quarto
-        const double gLow = 1 - p.klDepth * e2, gHigh = 1 - p.klDepth * e2 * (1 - p.klLows);
-        const double lowL = klLp[0].tick (l), lowR = klLp[1].tick (r);
-        l = lowL * gLow + (l - lowL) * gHigh; r = lowR * gLow + (r - lowR) * gHigh;
     }
 };
 } // namespace crucible

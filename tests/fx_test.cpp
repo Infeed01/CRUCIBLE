@@ -35,8 +35,6 @@ int main()
       for (size_t i = 0; i < s1.L.size(); ++i) { s1.L[i] -= dry.L[i]; s2.L[i] -= dry.L[i]; }
       const double w1 = rms (s1.L, 24000, 47000), w2 = rms (s2.L, 24000, 47000), t1 = rms (s1.L, 60000, 72000), t2 = rms (s2.L, 60000, 72000);
       printf ("     DUCK: coda mentre la nota suona %.4f -> %.4f, dopo la nota %.4f -> %.4f\n", w1, w2, t1, t2); check (w2 < w1 * 0.3 && t2 > t1 * 0.5, "DUCK: coda bassa durante la nota, risale dopo"); }
-    { Fx fx; fx.prepare (sr); FxParams p; p.bpm = 120; p.klOn = true; p.klDepth = 1; p.klRel = 0.1; fx.setParams (p); auto s = burst (48000, 48000); run (fx, s, 0.0);
-      const double atBeat = rms (s.L, 24100, 24600), later = rms (s.L, 44000, 47000); printf ("     KICK LOCK: sul quarto %.3f, lontano dal quarto %.3f\n", atBeat, later); check (atBeat < 0.08 && later > 0.3, "KICK LOCK abbassa sul quarto e risale"); }
     { Fx fx; fx.prepare (sr); FxParams p; p.sqOn = true; p.sqAmt = 1; fx.setParams (p);
       Sig s = burst (96000, 96000); for (size_t i = 48000; i < 96000; ++i) { s.L[i] *= 0.05f; s.R[i] *= 0.05f; } run (fx, s);
       const double loud = rms (s.L, 30000, 47000), quiet = rms (s.L, 80000, 95000); printf ("     SQUASH: parte forte %.3f, parte piano (-26 dB in ingresso) %.3f\n", loud, quiet); check (quiet > loud * 0.12, "SQUASH tira su le parti piano"); }
@@ -49,12 +47,24 @@ int main()
       printf ("     RESONATOR: picco a %d Hz (multiplo di 220), coda a 0.5 s %.4f, a 2 s %.4f, picco %.2f\n", bestF, t1, t2, pk);
       check (harm < 0.03 && t1 > 2e-4 && t2 < t1 * 0.1 && pk < 1.5, "RESONATOR intonato sulla nota, con coda che si spegne, sotto controllo"); }
     { // tutto acceso insieme, parametri estremi: niente valori non validi
-      Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = p.klOn = true; p.rsOn = true; p.ecFeedback = 0.95; p.ecBurn = 1; p.rvDecay = 1; p.rvSize = 1; p.clDrive = 24; p.heat = 1; p.sqLink = p.ecLink = p.rvLink = 1;
+      Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = true; p.rsOn = true; p.ecFeedback = 0.95; p.ecBurn = 1; p.rvDecay = 1; p.rvSize = 1; p.clDrive = 24; p.heat = 1; p.sqLink = p.ecLink = p.rvLink = 1;
       fx.setParams (p); auto s = burst (48000 * 6, 48000 * 6, 80.0); run (fx, s, 0.0); bool fin = true; double pk = 0; for (auto x : s.L) { if (! std::isfinite (x)) fin = false; pk = std::max (pk, (double) std::abs (x)); }
       printf ("     tutto acceso al massimo: picco %.2f\n", pk); check (fin && pk <= 1.0, "catena completa stabile e chiusa dal CLIP"); }
-    { Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = p.klOn = true; fx.setParams (p); Sig s = burst (48000 * 4, 48000 * 4);
+    { Fx fx; fx.prepare (sr); FxParams p; p.sqOn = p.shOn = p.chOn = p.ecOn = p.rvOn = p.wdOn = p.clOn = true; fx.setParams (p); Sig s = burst (48000 * 4, 48000 * 4);
       const auto t0 = std::chrono::steady_clock::now(); run (fx, s, 0.0); const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
       printf ("     CPU effetti tutti accesi: %.1f%% di un core\n", secs / 4.0 * 100); }
+    { // accendere, spegnere, cambiare tipo o ordine mentre suona: niente scatti (derivata terza su un seno a 110 Hz)
+      double worst = 0; int bad = -1;
+      for (int k = 0; k < kNumFx + 4; ++k)
+      {
+          Fx fx; fx.prepare (sr); FxParams p; p.bpm = 120; p.ecBeats = 0.5; if (k > kNumFx) p.rvOn = p.shOn = p.rsOn = p.ecOn = true; fx.setParams (p); Sig s = burst (144000, 144000, 110.0);
+          auto on = [&] (bool v) { switch (k) { case 0: p.sqOn = v; break; case 1: p.shOn = v; break; case 2: p.chOn = v; p.chPattern = 0xFFFF; break; case 3: p.ecOn = v; break; case 4: p.rvOn = v; break; case 5: p.wdOn = v; break; case 6: p.rsOn = v; break; case 7: p.clOn = v; break;
+                                             case 8: p.order[0] = v ? 7 : 0; p.order[7] = v ? 0 : 7; break; case 9: p.rvType = v ? 1 : 5; break; case 10: p.shSpread = v; break; default: p.rvSize = v ? 1 : 0.5; p.rvPre = v ? 0.1 : 0.02; p.rvMix = v ? 0.8 : 0.3; p.ecPing = ! v; break; } };
+          for (size_t pos = 0; pos < s.L.size(); pos += 256) { if (pos == 48128) on (true); if (pos == 96000) on (false); fx.setParams (p); fx.process (s.L.data() + pos, s.R.data() + pos, (int) std::min<size_t> (256, s.L.size() - pos), pos / 24000.0); }
+          double m = 0; for (size_t i = 47000; i < s.L.size(); ++i) for (auto* c : { &s.L, &s.R }) m = std::max (m, (double) std::abs ((*c)[i] - 3 * (*c)[i - 1] + 3 * (*c)[i - 2] - (*c)[i - 3]) / 4);
+          if (m > worst) { worst = m; bad = k; }
+      }
+      printf ("     scatto peggiore %.5f (caso %d)\n", worst, bad); check (worst < 3e-3, "effetti accesi, spenti, cambiati mentre suona: niente click"); }
     printf (fails == 0 ? "TUTTI I TEST PASSATI\n" : "TEST FALLITI: %d\n", fails);
     return fails == 0 ? 0 : 1;
 }

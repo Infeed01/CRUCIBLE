@@ -14,7 +14,8 @@ namespace crucible
 {
 static constexpr double kTwoPi = 6.283185307179586;
 static constexpr double kPi = 3.141592653589793;
-static constexpr int kMaxVoices = 8;
+static constexpr int kPolyphony = 8;    // note che suonano insieme
+static constexpr int kMaxVoices = 16;   // posti: le 8 note piu 8 per quelle rubate, che sfumano in pochi millisecondi invece di essere tagliate (click)
 static constexpr int kMaxUnison = 5;
 static constexpr int kCtl = 32;        // campioni sovracampionati tra un aggiornamento di controllo e l'altro
 static constexpr int kCombSize = 8192; // potenza di 2
@@ -101,6 +102,8 @@ struct Params
     double detune = 12, width = 0.6, bite = 0, sub = 0, drift = 0.3;
     double pEnvAmt = 0, pEnvTime = 0.2, pEnvCurve = 0.6;
     bool levelLock = false;   // LEVEL LOCK: tiene costante il volume della voce quando cambia il timbro (FM, filtri, drive); l'inviluppo AMP resta libero
+    int mono = 0;             // 0 = POLY, 1 = MONO (ogni nota riparte), 2 = LEGATO (le note legate cambiano solo altezza)
+    double glide = 0;         // GLIDE: secondi per scivolare dalla nota di prima (in LEGATO solo tra note legate)
     double noise = 0, noiseDec = 0.15;   // NOISE: rumore bianco prima dei filtri, con il suo decadimento (rullanti, charleston, clap)   // inviluppo di pitch: parte a pEnvAmt semitoni dalla nota e ci cade sopra in pEnvTime secondi
     double bendRange = 12, outGain = 1;
     Motion motion[3];
@@ -542,7 +545,7 @@ constexpr double kLockTarget = 0.35;   // livello di riferimento di LEVEL LOCK (
 struct Strand
 {
     bool active = false;
-    int stage = 0; double env = 0;                     // 0 attacco, 1 decadimento/sustain, 2 rilascio
+    int stage = 0; double env = 0;                     // 0 attacco, 1 decadimento/sustain, 2 rilascio, 3 sfumata veloce (nota rubata)
     double note = 60, vel = 1, cents = 0, idxv = 1, gl = 0.7, gr = 0.7;
     double ph[4] = { 0, 0, 0, 0 }, pc = 0, y[4] = { 0, 0, 0, 0 }, yp[4] = { 0, 0, 0, 0 }, F = 0, Fp = 0;
     double eNoise = 1, eBiteP = 1, eBiteM = 1, eBiteN = 1, eIdx = 1, eFA = 1, eFB = 1; // inviluppi esponenziali
@@ -554,6 +557,8 @@ struct Strand
     // valori di controllo (aggiornati ogni kCtl campioni)
     double inc[4] = { 0, 0, 0, 0 }, incC = 0, fcA = 1000, fcB = 1000, freq = 440;
     int ch = 0; double press = 0, slide = 0, rnd = 0; uint64_t noteId = 0;
+    double gOff = 0, gStep = 0;   // GLIDE: semitoni che mancano alla nota, e quanti se ne fanno a ogni controllo
+    double pitchNow() const noexcept { return note + gOff; }
     double tSec = 0, tBeats = 0, sirenPh[3] = { 0, 0, 0 }, mvar[3][16], hordeRate = 1, hordeDepth = 1, mod[kNumDests], msv[3] = { 0, 0, 0 }; bool msOk[3] = { false, false, false };
 
     void start (double n, double v, double centsIn, double pan, double unisonGain, uint32_t seed, const Params& p) noexcept
@@ -571,7 +576,7 @@ struct Strand
         cl1.reset(); cl2.reset(); ch1.reset(); ch2.reset(); sh1.reset(); sh2.reset();
         noise.s = seed ^ 0x9e3779b9u;
         gl = std::cos ((pan + 1) * kPi / 4) * unisonGain; gr = std::sin ((pan + 1) * kPi / 4) * unisonGain;
-        tBeats = 0; tSec = 0; press = 0; slide = 0;
+        tBeats = 0; tSec = 0; press = 0; slide = 0; gOff = gStep = 0;
         for (int k = 0; k < 3; ++k) { msOk[k] = false; msv[k] = 0; } 
         for (int k = 0; k < 3; ++k) { sirenPh[k] = 0; for (int j = 0; j < 16; ++j) mvar[k][j] = r.next(); }
         hordeRate = 1 + 0.3 * p.horde * r.next(); hordeDepth = 1 + 0.25 * p.horde * r.next();
@@ -579,7 +584,7 @@ struct Strand
     }
 };
 
-struct Voice { bool active = false; int note = -1; uint64_t age = 0; bool held = false; bool pedal = false; };   // pedal: tasto lasciato ma tenuto dal pedale sustain
+struct Voice { bool active = false; int note = -1; uint64_t age = 0; bool held = false; bool pedal = false; bool fading = false; };   // pedal: tasto lasciato ma tenuto dal pedale sustain
 
 // ---------- motore ----------
 class Engine
@@ -600,7 +605,7 @@ public:
         designDecimator();
         histL.assign ((size_t) kTaps, 0.0); histR.assign ((size_t) kTaps, 0.0); histPos = 0;
         bufL.assign ((size_t) (64 * 8), 0.0); bufR.assign ((size_t) (64 * 8), 0.0);
-        sm = p; ctlCount = 0; counter = 0; blockCoefs();
+        sm = p; ctlCount = 0; counter = 0; nHeld = 0; lastPitch = -1000; mwS = modWheel; ogPrev = p.outGain; dip = 1; dipDown = false; blockCoefs();
     }
     void setParams (const Params& np) noexcept { p = np; }
     int quality() const noexcept { return curQuality; }
@@ -613,10 +618,33 @@ public:
 
     void noteOn (int note, double vel, int channel = 0) noexcept
     {
+        dropHeld (note); if (nHeld == kHeldMax) { for (int i = 1; i < nHeld; ++i) heldKeys[i - 1] = heldKeys[i]; --nHeld; }
+        heldKeys[nHeld++] = { note, channel & 31 };
+        const double from = leadStrand >= 0 && strands[(size_t) leadStrand].active ? strands[(size_t) leadStrand].pitchNow() : lastPitch;
+        if (p.mono > 0)
+        {
+            const int cur = monoVoice();
+            if (p.mono == 2 && cur >= 0) { retarget (cur, note, channel & 31); return; }
+            for (int i = 0; i < kMaxVoices; ++i) if (voiceSounding (i)) fadeOut (i);
+        }
+        else
+            for (;;)
+            {   // piu di 8 note: la piu vecchia (prima quelle gia lasciate) sfuma in un posto libero
+                int cnt = 0, steal = -1;
+                for (int i = 0; i < kMaxVoices; ++i)
+                {
+                    if (voices[i].fading || ! voiceSounding (i)) continue;
+                    ++cnt; const bool rel = ! voices[i].held && ! voices[i].pedal, best = steal >= 0 && ! voices[steal].held && ! voices[steal].pedal;
+                    if (steal < 0 || (rel && ! best) || (rel == best && voices[i].age < voices[steal].age)) steal = i;
+                }
+                if (cnt < kPolyphony) break;
+                fadeOut (steal);
+            }
         int vi = -1; uint64_t oldest = UINT64_MAX;
         for (int i = 0; i < kMaxVoices; ++i) if (! voiceSounding (i)) { vi = i; break; }
-        if (vi < 0) for (int i = 0; i < kMaxVoices; ++i) if (voices[i].age < oldest) { oldest = voices[i].age; vi = i; }
-        voices[vi].active = true; voices[vi].note = note; voices[vi].held = true; voices[vi].pedal = false; voices[vi].age = ++counter;
+        if (vi < 0) for (int i = 0; i < kMaxVoices; ++i) if (voices[i].fading && voices[i].age < oldest) { oldest = voices[i].age; vi = i; }
+        if (vi < 0) vi = 0;
+        voices[vi].active = true; voices[vi].note = note; voices[vi].held = true; voices[vi].pedal = false; voices[vi].fading = false; voices[vi].age = ++counter;
         const int U = std::max (1, std::min (kMaxUnison, p.unison));
         const double ug = 1.0 / std::sqrt ((double) U);
         for (int u = 0; u < kMaxUnison; ++u)
@@ -626,11 +654,13 @@ public:
             const double x = U > 1 ? (double) u / (U - 1) * 2 - 1 : 0;
             s.start (note, vel, x * p.detune, x * p.width, ug, (uint32_t) (counter * 7919u + (uint32_t) note * 31u + (uint32_t) u * 104729u), p);
             s.ch = channel & 31; s.noteId = counter;
+            if (p.glide > 1e-3 && p.mono != 2 && from > -999) startGlide (s, from - note, p.glide);
             if (u == 0) { auto& vp = vpost[vi]; vp.lv = -1; vp.lvT = 1; vp.lvG = 1; vp.lvZ[0] = vp.lvZ[1] = 0; for (int c = 0; c < 2; ++c) { vp.ch1[c].reset(); vp.ch2[c].reset(); vp.cl1[c].reset(); vp.cl2[c].reset(); vp.sh1[c].set (110.0, fs, true); vp.sh2[c] = vp.sh1[c]; vp.sh1[c].reset(); vp.sh2[c].reset(); } }   // uguale per tutte le voci dell'unison della stessa nota
             if (u == 0) leadStrand = vi * kMaxUnison;
             s.sh1.set (110.0, fs, true); s.sh2 = s.sh1; s.sh1.reset(); s.sh2.reset();
             control (s);
         }
+        lastPitch = note;
     }
     // pedale sustain (CC 64): le note lasciate a pedale giu restano finche il pedale non si alza
     void setSustain (bool down) noexcept
@@ -638,29 +668,35 @@ public:
         sustainDown = down;
         if (! down) for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && voices[i].pedal) { voices[i].pedal = false; releaseVoice (i); }
     }
-    void releaseVoice (int i) noexcept { for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (i * kMaxUnison + u)]; if (s.active) s.stage = 2; } }
+    void releaseVoice (int i) noexcept { for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (i * kMaxUnison + u)]; if (s.active && s.stage != 3) s.stage = 2; } }
     void noteOff (int note) noexcept
     {
+        dropHeld (note);
         for (int i = 0; i < kMaxVoices; ++i)
             if (voices[i].active && voices[i].held && voices[i].note == note)
             {
+                if (p.mono > 0 && nHeld > 0) { retarget (i, heldKeys[nHeld - 1].note, heldKeys[nHeld - 1].ch); continue; }   // MONO e LEGATO: si torna al tasto ancora premuto
                 voices[i].held = false;
                 if (sustainDown) { voices[i].pedal = true; continue; }
-                for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (i * kMaxUnison + u)]; if (s.active) s.stage = 2; }
+                releaseVoice (i);
             }
     }
-    void allNotesOff() noexcept { setSustain (false); for (int n = 0; n < 128; ++n) noteOff (n); }
+    void allNotesOff() noexcept { setSustain (false); nHeld = 0; for (int n = 0; n < 128; ++n) noteOff (n); }
     // movimento dei MOTION destinato agli effetti (che sono globali): si prende dalla nota piu recente
     double fxMod (int k) const noexcept { return fxModOut[k & 3]; }
     double genMod (int k) const noexcept { return (k >= 0 && k < kNumDests - kDestGen0) ? genModOut[k] : 0.0; }
     // frequenza della nota piu recente (per il RESONATOR); resta l'ultima quando non suona niente
     double leadHz() noexcept
     {
-        if (leadStrand >= 0 && strands[(size_t) leadStrand].active) lastLeadHz = 440.0 * std::pow (2.0, (strands[(size_t) leadStrand].note - 69.0) / 12.0);
+        if (leadStrand >= 0 && strands[(size_t) leadStrand].active) lastLeadHz = 440.0 * std::pow (2.0, (strands[(size_t) leadStrand].pitchNow() - 69.0) / 12.0);
         return lastLeadHz;
     }
-    int activeVoices() const noexcept { int c = 0; for (int i = 0; i < kMaxVoices; ++i) if (voiceSounding (i)) ++c; return c; }
+    int activeVoices() const noexcept { int c = 0; for (int i = 0; i < kMaxVoices; ++i) if (! voices[i].fading && voiceSounding (i)) ++c; return c; }
     int activeStrands() const noexcept { int c = 0; for (const auto& s : strands) if (s.active) ++c; return c; }   // voci vere: note x copie dell'unison
+
+    // VARIATION della nota piu recente (per CAPTURE: la variazione che senti diventa una forma Custom)
+    double leadVariation (int slot, int step) const noexcept { return leadVar[slot][step]; }
+    bool leadVariationOk() const noexcept { return leadVarOk; }
 
     // scrive n campioni stereo alla frequenza dell'host
     void render (float* outL, float* outR, int n)
@@ -674,9 +710,15 @@ public:
             int pos = 0;
             while (pos < osn)
             {
-                if (ctlCount <= 0) { smooth(); blockCoefs(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
+                if (ctlCount <= 0) { smooth(); mwS += (modWheel - mwS) * 0.03; blockCoefs(); freeBeats += kCtl / fs * bpm / 60.0; for (auto& s : strands) if (s.active) control (s); ctlCount = kCtl; }
                 const int run = std::min (ctlCount, osn - pos);
                 runAll (bufL.data() + pos, bufR.data() + pos, run);
+                if (dip < 1 || dipDown)
+                    for (int i = pos; i < pos + run; ++i)
+                    {   // cambio di tipo mentre suona: si scende in 4 ms, si cambia a volume zero, si risale
+                        dip = clampd (dip + (dipDown ? -1.0 : 1.0) / (0.004 * fs), 0.0, 1.0); const double g = dip * dip * (3 - 2 * dip);
+                        bufL[(size_t) i] *= g; bufR[(size_t) i] *= g;
+                    }
                 pos += run; ctlCount -= run;
             }
             for (int i = 0; i < chunk; ++i)
@@ -690,10 +732,17 @@ public:
                 { const double* f = fir.data(); const double* hl = histL.data(); const double* hr = histR.data(); const int first = kTaps - histPos;
                   for (int t = 0; t < first; ++t) { aL += f[t] * hl[histPos + t]; aR += f[t] * hr[histPos + t]; }
                   for (int t = first; t < kTaps; ++t) { aL += f[t] * hl[t - first]; aR += f[t] * hr[t - first]; } }
-                outL[done + i] = (float) (aL * sm.outGain); outR[done + i] = (float) (aR * sm.outGain);
+                const double og = ogPrev + (sm.outGain - ogPrev) * (i + 1) / chunk;   // OUT sale campione per campione, non a gradini
+                outL[done + i] = (float) (aL * og); outR[done + i] = (float) (aR * og);
             }
-            for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voiceSounding (i)) voices[i].active = false;
-            if (leadStrand >= 0 && ! strands[(size_t) leadStrand].active) { leadStrand = -1; for (auto& m : fxModOut) m = 0; for (auto& m : genModOut) m = 0; }
+            ogPrev = sm.outGain;
+            for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voiceSounding (i)) { voices[i].active = false; voices[i].fading = false; }
+            if (leadStrand >= 0 && ! strands[(size_t) leadStrand].active) leadStrand = -1;
+            if (leadStrand < 0)
+            {   // finita la nota, quello che MOTION muoveva torna al suo valore in circa 0.3 s: prima scattava, e si sentiva nella coda degli effetti
+                const double k = std::exp (-chunk / (0.1 * sr)); auto back = [k] (double& m) { m = std::abs (m) < 1e-4 ? 0.0 : m * k; };
+                for (auto& m : fxModOut) back (m); for (auto& m : genModOut) back (m);
+            }
             done += chunk;
         }
     }
@@ -708,6 +757,31 @@ private:
     Voice voices[kMaxVoices];
     std::array<Strand, kMaxVoices * kMaxUnison> strands;
     std::vector<double> bufL, bufR, histL, histR, fir; int histPos = 0, ctlCount = 0; uint64_t counter = 0;
+
+    struct Key { int note = 0, ch = 0; };
+    static constexpr int kHeldMax = 32;
+    Key heldKeys[kHeldMax]; int nHeld = 0;                       // tasti premuti, nell'ordine (per MONO e LEGATO)
+    double lastPitch = -1000, mwS = 0, ogPrev = 1, dip = 1; bool dipDown = false;
+    void dropHeld (int note) noexcept { int w = 0; for (int i = 0; i < nHeld; ++i) if (heldKeys[i].note != note) heldKeys[w++] = heldKeys[i]; nHeld = w; }
+    void fadeOut (int i) noexcept { voices[i].fading = true; voices[i].held = voices[i].pedal = false; for (int u = 0; u < kMaxUnison; ++u) strands[(size_t) (i * kMaxUnison + u)].stage = 3; }
+    int monoVoice() const noexcept
+    {
+        int b = -1; for (int i = 0; i < kMaxVoices; ++i) if (voices[i].active && ! voices[i].fading && (voices[i].held || voices[i].pedal) && voiceSounding (i) && (b < 0 || voices[i].age > voices[b].age)) b = i;
+        return b;
+    }
+    void startGlide (Strand& s, double off, double secs) noexcept { s.gOff = off; s.gStep = -off * kCtl / (std::max (0.003, secs) * fs); }
+    // la nota che suona cambia altezza senza ripartire (scivolando se c'e GLIDE; 3 ms al minimo, cosi il filtro non scatta)
+    void retarget (int v, int note, int ch) noexcept
+    {
+        voices[v].note = note; voices[v].held = true; voices[v].pedal = false; lastPitch = note;
+        for (int u = 0; u < kMaxUnison; ++u) { auto& s = strands[(size_t) (v * kMaxUnison + u)]; if (! s.active) continue; const double from = s.pitchNow(); s.note = note; s.ch = ch; startGlide (s, from - note, p.glide); }
+    }
+    // valori a scelta (tipi, posizioni, forme d'onda): cambiati di colpo mentre una nota suona fanno click
+    static bool sameTypes (const Params& a, const Params& b) noexcept
+    {
+        return a.waveA == b.waveA && a.waveB == b.waveB && a.forgeType == b.forgeType && a.driveType == b.driveType && a.routing == b.routing && a.levelLock == b.levelLock
+            && a.fA.type == b.fA.type && a.fA.pos == b.fA.pos && a.fB.type == b.fB.type && a.fB.pos == b.fB.pos;
+    }
 
     bool voiceSounding (int i) const noexcept
     {
@@ -730,11 +804,29 @@ private:
     void smooth() noexcept
     {
         const double a = 1 - std::exp (-kCtl / (0.006 * fs));
-        Params t = p; // i valori discreti passano subito, quelli continui scivolano
+        Params t = p; // quelli continui scivolano; i tipi cambiano subito se non suona niente, altrimenti a volume zero (vedi dip in render)
+        if (! sameTypes (sm, p))
+        {
+            bool any = false; for (const auto& s : strands) any = any || s.active;
+            if (any && dip > 0)
+            {
+                dipDown = true;
+                t.waveA = sm.waveA; t.waveB = sm.waveB; t.forgeType = sm.forgeType; t.driveType = sm.driveType; t.routing = sm.routing; t.levelLock = sm.levelLock;
+                t.fA.type = sm.fA.type; t.fA.pos = sm.fA.pos; t.fB.type = sm.fB.type; t.fB.pos = sm.fB.pos;
+            }
+            else
+            {
+                dipDown = false;
+                for (auto& s : strands) if (s.active) { if (sm.fA.type != p.fA.type) s.fsA.reset(); if (sm.fB.type != p.fB.type) s.fsB.reset(); }
+            }
+        }
+        else dipDown = false;
         auto sl = [a] (double& cur, double target) { cur += (target - cur) * a; };
         double heat = sm.heat, temper = sm.temper, cA = sm.fA.cutoff, cB = sm.fB.cutoff, drive = sm.drive, mix = sm.driveMix, core = sm.core,
                lA = sm.levelA, lB = sm.levelB, fmBA = sm.fmBA, fbA = sm.fbA, fl = sm.forgeLevel, fd = sm.forgeDrive, fta = sm.forgeToA, og = sm.outGain,
-               xA = sm.xA, yA = sm.yA, xB = sm.xB, yB = sm.yB, rA = sm.fA.res, rB = sm.fB.res, sub = sm.sub, fs2 = sm.forgeSend;
+               xA = sm.xA, yA = sm.yA, xB = sm.xB, yB = sm.yB, rA = sm.fA.res, rB = sm.fB.res, sub = sm.sub, fs2 = sm.forgeSend,
+               aC = sm.amtC, aD = sm.amtD, ff = sm.forgeFeedback, mA = sm.fA.mix, mB = sm.fB.mix;
+        sl (aC, p.amtC); sl (aD, p.amtD); sl (ff, p.forgeFeedback); sl (mA, p.fA.mix); sl (mB, p.fB.mix);
         sl (heat, p.heat); sl (temper, p.temper); sl (drive, p.drive); sl (mix, p.driveMix); sl (core, p.core); sl (lA, p.levelA); sl (lB, p.levelB);
         sl (fmBA, p.fmBA); sl (fbA, p.fbA); sl (fl, p.forgeLevel); sl (fd, p.forgeDrive); sl (fta, p.forgeToA); sl (og, p.outGain);
         sl (xA, p.xA); sl (yA, p.yA); sl (xB, p.xB); sl (yB, p.yB); sl (rA, p.fA.res); sl (rB, p.fB.res); sl (sub, p.sub); sl (fs2, p.forgeSend);
@@ -742,6 +834,7 @@ private:
         sm = t; sm.heat = heat; sm.temper = temper; sm.fA.cutoff = cA; sm.fB.cutoff = cB; sm.drive = drive; sm.driveMix = mix; sm.core = core;
         sm.levelA = lA; sm.levelB = lB; sm.fmBA = fmBA; sm.fbA = fbA; sm.forgeLevel = fl; sm.forgeDrive = fd; sm.forgeToA = fta; sm.outGain = og;
         sm.xA = xA; sm.yA = yA; sm.xB = xB; sm.yB = yB; sm.fA.res = rA; sm.fB.res = rB; sm.sub = sub; sm.forgeSend = fs2;
+        sm.amtC = aC; sm.amtD = aD; sm.forgeFeedback = ff; sm.fA.mix = mA; sm.fB.mix = mB;
     }
     // inviluppo di pitch: semitoni da sommare alla nota, t secondi dopo l'attacco
     double pitchEnv (double t) const noexcept
@@ -755,6 +848,8 @@ private:
     void control (Strand& s) noexcept
     {
         for (auto& m : s.mod) m = 0;
+        if (s.gOff != 0) { const double g = s.gOff + s.gStep; s.gOff = (g > 0) == (s.gOff > 0) ? g : 0.0; }
+        const double np = s.pitchNow();
         const double dBeats = kCtl / fs * bpm / 60.0 * s.hordeRate;
         double mval[3] = { 0, 0, 0 };
         bool used[3] = { false, false, false };
@@ -837,15 +932,15 @@ private:
                 case kSrcPressure: v = s.press; break;
                 case kSrcSlide:    v = s.slide; break;
                 case kSrcVelocity: v = s.vel; break;
-                case kSrcKey:      v = clampd ((s.note - 60.0) / 48.0, -1.0, 1.0); break;
+                case kSrcKey:      v = clampd ((np - 60.0) / 48.0, -1.0, 1.0); break;
                 case kSrcRandom:   v = s.rnd; break;
-                case kSrcModWheel: v = modWheel; break;
+                case kSrcModWheel: v = mwS; break;
                 default: break;
             }
             s.mod[ms.dest] += v * ms.amt;
         }
         if (leadStrand >= 0 && &s == &strands[(size_t) leadStrand]) { for (int k = 0; k < 4; ++k) fxModOut[k] = s.mod[kDestEchoMix + k]; for (int k = 0; k < kNumDests - kDestGen0; ++k) genModOut[k] = s.mod[kDestGen0 + k]; for (int k = 0; k < 3; ++k) for (int j = 0; j < 16; ++j) leadVar[k][j] = s.mvar[k][j]; leadVarOk = true; }
-        const double semis = s.note - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
+        const double semis = np - 69 + s.cents / 100 + chBend[0] * sm.bendRange + (s.ch > 0 ? chBend[s.ch] * sm.mpeBendRange : 0.0) + sm.bite * 12 * s.eBiteP + 24 * s.mod[kDestPitch] + pitchEnv (s.tSec);
         s.freq = 440.0 * std::pow (2.0, semis / 12.0);
         // senza modulazione su quella destinazione il valore e lo stesso per tutte le voci: si usa quello gia calcolato per il blocco
         const double ratio[4] = { sm.ratioA * (s.mod[kDestRatioA] == 0 ? bc.fineA : std::pow (2.0, sm.fineA / 1200 + 6 * s.mod[kDestRatioA])),
@@ -857,8 +952,8 @@ private:
         }
         else for (int i = 0; i < 4; ++i) s.inc[i] = s.freq * ratio[i] * bc.tc[i] / fs;
         s.incC = s.freq / fs;
-        s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutA]);
-        s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (s.note - 60) / 12.0 + 5 * s.mod[kDestCutB]);
+        s.fcA = sm.fA.cutoff * std::pow (2.0, sm.fA.env * s.eFA + sm.fA.key * (np - 60) / 12.0 + 5 * s.mod[kDestCutA]);
+        s.fcB = sm.fB.cutoff * std::pow (2.0, sm.fB.env * s.eFB + sm.fB.key * (np - 60) / 12.0 + 5 * s.mod[kDestCutB]);
         if (sm.fA.type != kOff) filtCoef (s.cA, sm.fA.type, s.fcA, fs, sm.fA.res);
         if (sm.fB.type != kOff) filtCoef (s.cB, sm.fB.type, s.fcB, fs, sm.fB.res);
         if (sm.core > 0)
@@ -942,7 +1037,7 @@ private:
     // valori che dipendono solo dai parametri (non dalla voce): una volta per blocco invece che per ogni voce
     struct BlockCoefs
     {
-        double kNz, aInc, dCo, rCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3];
+        double kNz, aInc, dCo, rCo, fCo, kBP, kBM, kBN, kIdx, kFA, kFB, g1, g2, dcR; bool fa[3], fb[3];
         // copia dei parametri che servono a ogni campione
         FilterParams fA, fB; int routing, waveA, waveB, forgeType, driveType;
         double tc[4], fineA, fineB, hc0, gLv, gSh, mSm; bool lock;
@@ -951,6 +1046,7 @@ private:
     void blockCoefs() noexcept
     {
         bc.aInc = 1.0 / (std::max (1e-4, sm.att) * fs); bc.dCo = std::exp (-1.0 / (std::max (1e-4, sm.dec) * fs)); bc.rCo = std::exp (-4.0 / (std::max (1e-3, sm.rel) * fs));
+        bc.fCo = std::exp (-1.0 / (0.001 * fs));
         bc.kBP = std::exp (-1.0 / (0.008 * fs)); bc.kBM = std::exp (-1.0 / (0.012 * fs)); bc.kBN = std::exp (-1.0 / (0.006 * fs));
         bc.kNz = std::exp (-1.0 / (std::max (1e-3, sm.noiseDec) * fs));
         bc.kIdx = sm.fmDecay > 1e-4 ? std::exp (-1.0 / (sm.fmDecay * fs)) : 1.0;
@@ -1056,7 +1152,7 @@ private:
                 Strand& s = *ss[l];
                 if (s.stage == 0) { s.env += c.aInc; if (s.env >= 1) { s.env = 1; s.stage = 1; } }
                 else if (s.stage == 1) s.env = c.sus + (s.env - c.sus) * c.dCo;
-                else { s.env *= c.rCo; if (s.env < 1e-4) { s.active = false; alive[l] = false; continue; } }
+                else { s.env *= s.stage == 3 ? c.fCo : c.rCo; if (s.env < 1e-4) { s.active = false; alive[l] = false; continue; } }
                 ev[l] = s.env; anyAlive = true;
             }
             if (! anyAlive) break;

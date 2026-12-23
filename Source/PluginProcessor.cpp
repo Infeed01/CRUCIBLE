@@ -150,9 +150,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout CrucibleProcessor::createLay
     b ("rsOn", "Resonator On", false); f ("rsTune", "Resonator Tune", NR (-24.0f, 24.0f), 0.0f); c ("rsMat", "Resonator Material", juce::StringArray { "Harmonic", "Metal", "Bell", "Tube" }, 1);
     f ("rsDecay", "Resonator Decay", unit, 0.5f); f ("rsBright", "Resonator Bright", unit, 0.5f); f ("rsMix", "Resonator Mix", unit, 0.4f); f ("rsLink", "Resonator HEAT Link", unit, 0.0f);
     b ("clOn", "Clip On", false); f ("clDrive", "Clip Drive", NR (0.0f, 24.0f), 6.0f); f ("clHard", "Clip Hardness", unit, 0.3f); f ("clLink", "Clip Heat Link", unit, 0.0f);
-    b ("klOn", "Kick Lock On", false); f ("klDepth", "Kick Lock Depth", unit, 0.8f); f ("klRel", "Kick Lock Release", logRange (0.03f, 0.6f, 0.15f), 0.15f); f ("klLows", "Kick Lock Lows Only", unit, 0.0f);
-    c ("klSrc", "Kick Lock Source", juce::StringArray { "Tempo", "Sidechain" }, 0); f ("klSens", "Kick Lock Sensitivity", unit, 0.35f);
     c ("quality", "Quality", juce::StringArray { "Eco", "High" }, 1);   // Eco: meta sovracampionamento, circa meta CPU; in export si usa sempre High
+    c ("mono", "Voice Mode", juce::StringArray { "Poly", "Mono", "Legato" }, 0); f ("glide", "Glide", logRange (0.0f, 2.0f, 0.15f), 0.0f);
     return l;
 }
 
@@ -192,7 +191,7 @@ public:
                         const float nv = juce::jlimit (0.0f, 1.0f, r->convertTo0to1 (cand[(size_t) i]) + (rng.nextFloat() - 0.5f) * 0.14f);
                         cand[(size_t) i] = r->convertFrom0to1 (nv);
                     }
-                eng->setParams (proc.buildParams (cand));
+                { auto ep = proc.buildParams (cand); ep.mono = 0; ep.glide = 0; eng->setParams (ep); }   // i pad si provano con un accordo, anche se tu suoni in MONO
                 eng->prepare (sr); eng->setTempo (150.0);
                 for (int n : notes[mutate ? 1 : cat]) if (n >= 0) eng->noteOn (n, 1.0);
                 eng->render (L.data(), R.data(), hold); eng->allNotesOff(); eng->render (L.data() + hold, R.data() + hold, total - hold);
@@ -214,7 +213,7 @@ private:
 };
 
 CrucibleProcessor::CrucibleProcessor()
-    : AudioProcessor (BusesProperties().withInput ("Sidechain", juce::AudioChannelSet::stereo(), true).withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "CRUCIBLE", createLayout())
 {
     for (int i = 0; i < pid::count; ++i)
@@ -251,10 +250,7 @@ CrucibleProcessor::~CrucibleProcessor()
 
 bool CrucibleProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // uscita stereo; l'ingresso e solo il sidechain di KICK LOCK (spento, mono o stereo)
-    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
-    const auto in = layouts.getMainInputChannelSet();
-    return in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() && layouts.getMainInputChannelSet().isDisabled();
 }
 
 CrucibleProcessor::Values CrucibleProcessor::currentValues() const
@@ -299,9 +295,8 @@ void CrucibleProcessor::getFxOrder (int* order) const
     for (int i = 0; i < crucible::kNumFx; ++i) order[i] = fxOrder[i].load();
 }
 
-void CrucibleProcessor::prepareToPlay (double sampleRate, int blockSize)
+void CrucibleProcessor::prepareToPlay (double sampleRate, int)
 {
-    for (auto& b : scBuf) b.assign ((size_t) juce::jmax (8192, blockSize), 0.0f);
     fx.prepare (sampleRate);
     engine.setParams (buildParams (currentValues()));
     engine.prepare (sampleRate, isNonRealtime() ? 1 : (int) std::lround (raws[(size_t) pid::quality]->load()));
@@ -311,24 +306,6 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    // sidechain (la cassa): l'ingresso arriva negli stessi canali dell'uscita, quindi si copia prima di azzerare
-    bool haveSc = false;
-    if (getBusCount (true) > 0 && n > 0 && n <= (int) scBuf[0].size())
-    {
-        const int inCh = getChannelCountOfBus (true, 0);
-        if (inCh > 0 && buffer.getNumChannels() >= inCh)
-        {
-            float pk = 0;
-            for (int c = 0; c < 2; ++c)
-            {
-                const float* src = buffer.getReadPointer (juce::jmin (c, inCh - 1));
-                std::copy (src, src + n, scBuf[(size_t) c].begin());
-                for (int i = 0; i < n; ++i) pk = juce::jmax (pk, std::abs (src[i]));
-            }
-            haveSc = true; scLevel.store (juce::jmax (pk, scLevel.load (std::memory_order_relaxed) * 0.9f), std::memory_order_relaxed);
-        }
-    }
-    if (! haveSc) scLevel.store (0.0f, std::memory_order_relaxed);
     buffer.clear();
     if (buffer.getNumChannels() < 2 || n == 0) { midi.clear(); return; }
     const auto vals = currentValues();
@@ -349,13 +326,14 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     // destinazioni "qualsiasi controllo" (dalla kDestGen0) usate da MOTION, matrice, Pressure o Slide
-    int gen[kNumGenDests]; int ng = 0;
+    int gen[kNumGenDests]; int ng = 0; bool perChunk = false;
     {
         bool used[kNumGenDests] = {};
-        auto mark = [&used] (float dv) { const int k = (int) std::lround (dv) - crucible::kDestGen0; if (k >= 0 && k < kNumGenDests) used[k] = true; };
+        auto mark = [&used, &perChunk] (float dv) { const int dst = (int) std::lround (dv); if (dst >= crucible::kDestEchoMix && dst <= crucible::kDestShift) perChunk = true; const int k = dst - crucible::kDestGen0; if (k >= 0 && k < kNumGenDests) used[k] = true; };
         for (pid::Id d : { pid::m1Dest, pid::m2Dest, pid::m3Dest, pid::pressDest, pid::slideDest }) mark (vals[(size_t) d]);
         for (int k = 0; k < crucible::kNumMatrix; ++k) mark (vals[(size_t) ((int) pid::mx1Dest + 3 * k)]);
         for (int k = 0; k < kNumGenDests; ++k) if (used[k]) gen[ng++] = k;
+        perChunk = perChunk || ng > 0;   // anche ECHO/REVERB/SQUASH/SHIFT: prima cambiavano una volta per blocco dell'host, a scatti
     }
     // con destinazioni di quel tipo si va a tratti di 32 campioni: prima di ogni tratto i controlli mossi si ricalcolano
     // (valore 0..1 del controllo + modulazione), e gli effetti lavorano tratto per tratto. Senza, tutto resta come prima.
@@ -378,16 +356,16 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     };
     auto renderSeg = [&] (int a, int b)
     {
-        if (ng == 0) { engine.render (L + a, R + a, b - a); return; }
+        if (! perChunk) { engine.render (L + a, R + a, b - a); return; }
         for (int x = a; x < b; )
         {
             const int c = juce::jmin (32, b - x);
             Values v2 = vals; modValues (v2);
-            engine.setParams (buildParams (v2));
+            if (ng > 0) engine.setParams (buildParams (v2));
             engine.render (L + x, R + x, c);
             fx.setParams (fxFor (v2));
             const double hb = hostBeats < 0 ? -1.0 : hostBeats + x / getSampleRate() * bpmNow / 60.0;
-            fx.process (L + x, R + x, c, hb, haveSc ? scBuf[0].data() + x : nullptr, haveSc ? scBuf[1].data() + x : nullptr);
+            fx.process (L + x, R + x, c, hb);
             x += c;
         }
     };
@@ -410,15 +388,17 @@ void CrucibleProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     }
     if (pos < n) renderSeg (pos, n);
     midi.clear();
-    if (ng == 0)
+    if (! perChunk)
     {
         fx.setParams (fxFor (vals));
-        fx.process (L, R, n, hostBeats, haveSc ? scBuf[0].data() : nullptr, haveSc ? scBuf[1].data() : nullptr);
+        fx.process (L, R, n, hostBeats);
     }
     for (int i = 0; i < n; ++i) { L[i] = crucible::Fx::safety (L[i]); R[i] = crucible::Fx::safety (R[i]); }
     int w = scopePos.load (std::memory_order_relaxed);
     for (int i = 0; i < n; ++i) { scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & (kScope - 1); }
     scopePos.store (w, std::memory_order_release);
+    for (int k = 0; k < 3; ++k) for (int j = 0; j < 16; ++j) leadVar[k][j].store ((float) engine.leadVariation (k, j), std::memory_order_relaxed);
+    leadVarOk.store (engine.leadVariationOk(), std::memory_order_relaxed);
     voiceCount.store (engine.activeVoices(), std::memory_order_relaxed); strandCount.store (engine.activeStrands(), std::memory_order_relaxed);
 }
 
@@ -523,6 +503,9 @@ void CrucibleProcessor::restoreFromXml (const juce::XmlElement& xmlRef)
         juce::StringArray tok; tok.addTokens (state.getProperty ("fxOrder", "").toString(), " ", "");
         if (tok.size() == crucible::kNumFx) { int o[crucible::kNumFx]; for (int i = 0; i < crucible::kNumFx; ++i) o[i] = tok[i].getIntValue(); setFxOrder (o); }
     }
+    // una destinazione che non c'e piu (quelle di KICK LOCK, tolto nella 0.9.13) diventa Off, non quella vicina
+    for (auto ch : state)
+        if (ch.getProperty ("id").toString().endsWith ("Dest") && (int) std::lround ((double) ch.getProperty ("value", 0.0)) >= crucible::kDestGen0 + kNumGenDests) ch.setProperty ("value", 0.0f, nullptr);
     apvts.replaceState (state);
     motionVersion.fetch_add (1);
 }
@@ -642,9 +625,9 @@ CrucibleProcessor::Values CrucibleProcessor::generate (int cat, juce::Random& rn
     for (pid::Id keep : { out, bendRange, mpe, pressDest, pressAmt, slideDest, slideAmt, quality }) v[(size_t) keep] = cur[(size_t) keep];
     for (int i = (int) mx1Src; i <= (int) mx8Amt; ++i) v[(size_t) i] = cur[(size_t) i];   // la matrice resta: sono le tue mappature (mod wheel, pressione...)
     // EFFETTI: anche loro nuovi a ogni SEED (chiesto da Matteo, 15 dic). Probabilita' per tipo di suono:
-    // ordine: Screech Lead Bass Pad Pluck FX Drums Sequence. KICK LOCK resta com'e' (dipende dalla traccia, non dal suono).
+    // ordine: Screech Lead Bass Pad Pluck FX Drums Sequence. MONO e GLIDE restano come li hai messi (sono un modo di suonare).
     for (int i = (int) sqOn; i < count; ++i) v[(size_t) i] = params[(size_t) i]->convertFrom0to1 (params[(size_t) i]->getDefaultValue());
-    for (pid::Id keep : { klOn, klDepth, klRel, klLows, klSrc, klSens }) v[(size_t) keep] = cur[(size_t) keep];
+    for (pid::Id keep : { quality, mono, glide }) v[(size_t) keep] = cur[(size_t) keep];
     {
         const int c = juce::jlimit (0, (int) seed::kNumCategories - 1, cat);
         auto chance = [&] (std::initializer_list<double> pr) { return rng.nextDouble() < *(pr.begin() + c); };
@@ -746,6 +729,39 @@ bool CrucibleProcessor::saveUserPreset (const juce::String& name)
     return true;
 }
 
+int CrucibleProcessor::findUserPreset (const juce::String& name) const
+{
+    for (int i = 0; i < (int) presets.size(); ++i) if (presets[(size_t) i].user && presets[(size_t) i].name == name) return i;
+    return -1;
+}
+
+bool CrucibleProcessor::renameUserPreset (int index, const juce::String& name)
+{
+    if (index < 0 || index >= (int) presets.size() || ! presets[(size_t) index].user) return false;
+    const auto clean = juce::File::createLegalFileName (name.trim()).substring (0, 40);
+    const auto from = presets[(size_t) index].file; const auto to = from.getSiblingFile (clean + ".crucible");
+    if (clean.isEmpty() || clean == presets[(size_t) index].name) return false;
+    // nome gia usato da un altro preset: non si sovrascrive (cambiare solo maiuscole e minuscole va bene)
+    if (to.existsAsFile() && ! clean.equalsIgnoreCase (presets[(size_t) index].name)) return false;
+    if (! from.moveFileTo (to)) return false;
+    const int cur = currentPreset.load(); const bool wasCur = cur == index;
+    const juce::String curName = cur >= 0 && cur < (int) presets.size() && presets[(size_t) cur].user ? presets[(size_t) cur].name : juce::String();
+    scanUserPresets();
+    if (wasCur) currentPreset.store (findUserPreset (clean)); else if (curName.isNotEmpty()) currentPreset.store (findUserPreset (curName));
+    return true;
+}
+
+bool CrucibleProcessor::deleteUserPreset (int index)
+{
+    if (index < 0 || index >= (int) presets.size() || ! presets[(size_t) index].user) return false;
+    if (! presets[(size_t) index].file.moveToTrash()) return false;   // nel cestino, non cancellato: si puo riprendere
+    const int cur = currentPreset.load(); const bool wasCur = cur == index;
+    const juce::String curName = cur >= 0 && cur < (int) presets.size() && presets[(size_t) cur].user ? presets[(size_t) cur].name : juce::String();
+    scanUserPresets();
+    if (wasCur) currentPreset.store (-1); else if (curName.isNotEmpty()) currentPreset.store (findUserPreset (curName));   // il suono resta com'e
+    return true;
+}
+
 // ---------------- gusti ----------------
 juce::File CrucibleProcessor::tasteFile() const
 {
@@ -768,7 +784,8 @@ void CrucibleProcessor::loadTaste()
                     if (auto* ids = parsed.getProperty ("ids", juce::var()).getArray()) for (auto& n : *ids) names.add (n.toString());
                     else
                     {   // file vecchi senza nomi: l'elenco di allora si ricava togliendo i controlli aggiunti dopo
-                        for (int i = 0; i < pid::count; ++i) names.add (pid::names[i]);
+                        for (int i = 0; i < pid::count; ++i) if (i != pid::mono && i != pid::glide) names.add (pid::names[i]);
+                        { int at = names.indexOf ("quality"); for (auto* a : { "klOn", "klDepth", "klRel", "klLows", "klSrc", "klSens" }) names.insert (at++, a); }   // KICK LOCK allora c'era
                         static const char* added[3][2] = { { "lvlLock", "lvlLock" }, { "klSrc", "klSens" }, { "noise", "noiseDec" } };
                         for (int g = 0; g < 3 && names.size() > vec->size(); ++g) for (auto* a : added[g]) names.removeString (a);
                     }

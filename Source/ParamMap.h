@@ -23,7 +23,7 @@
     CRUCIBLE_MOTION_IDS(X, m1) CRUCIBLE_MOTION_IDS(X, m2) CRUCIBLE_MOTION_IDS(X, m3) \
     X(mpe) X(pressDest) X(pressAmt) X(slideDest) X(slideAmt) \
     CRUCIBLE_MATRIX_IDS(X, 1) CRUCIBLE_MATRIX_IDS(X, 2) CRUCIBLE_MATRIX_IDS(X, 3) CRUCIBLE_MATRIX_IDS(X, 4) CRUCIBLE_MATRIX_IDS(X, 5) CRUCIBLE_MATRIX_IDS(X, 6) CRUCIBLE_MATRIX_IDS(X, 7) CRUCIBLE_MATRIX_IDS(X, 8) \
-    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(rsOn) X(rsTune) X(rsMat) X(rsDecay) X(rsBright) X(rsMix) X(rsLink) X(clOn) X(clDrive) X(clHard) X(clLink) X(klOn) X(klDepth) X(klRel) X(klLows) X(klSrc) X(klSens) X(quality)
+    X(sqOn) X(sqAmt) X(sqSpeed) X(sqBright) X(sqLink) X(shOn) X(shHz) X(shMix) X(shSpread) X(shLink) X(chOn) X(chPattern) X(chDepth) X(chSmooth) X(chRate) X(chLink) X(ecOn) X(ecRate) X(ecFeedback) X(ecBurn) X(ecTone) X(ecMix) X(ecDuck) X(ecDuckRel) X(ecPing) X(ecLink) X(rvOn) X(rvType) X(rvSize) X(rvDecay) X(rvPre) X(rvTone) X(rvLowCut) X(rvMix) X(rvDuck) X(rvDuckRel) X(rvLink) X(wdOn) X(wdAmt) X(wdRate) X(wdLink) X(rsOn) X(rsTune) X(rsMat) X(rsDecay) X(rsBright) X(rsMix) X(rsLink) X(clOn) X(clDrive) X(clHard) X(clLink) X(quality) X(mono) X(glide)
 
 namespace pid
 {
@@ -151,12 +151,8 @@ inline const char* const kDestNames[] = {
     "RESONATOR: HEAT Link",
     "CLIP: Drive",
     "CLIP: Hardness",
-    "CLIP: HEAT Link",
-    "KICK LOCK: Depth",
-    "KICK LOCK: Release",
-    "KICK LOCK: Lows Only",
-    "KICK LOCK: Sens" };
-inline constexpr pid::Id kGenDestIds[] = { pid::fineA, pid::levelA, pid::fbA, pid::fineB, pid::ratioC, pid::amtC, pid::ratioD, pid::amtD, pid::fmDecay, pid::forgeSend, pid::forgeParam, pid::forgeFeedback, pid::forgeToA, pid::forgeLevel, pid::fResA, pid::fDriveA, pid::fEnvA, pid::fDecayA, pid::fKeyA, pid::fFmA, pid::fMixA, pid::fResB, pid::fDriveB, pid::fEnvB, pid::fDecayB, pid::fKeyB, pid::fFmB, pid::fMixB, pid::driveParam, pid::driveMix, pid::core, pid::pEnvAmt, pid::pEnvTime, pid::pEnvCurve, pid::att, pid::dec, pid::sus, pid::rel, pid::out, pid::detune, pid::width, pid::bite, pid::sub, pid::noise, pid::noiseDec, pid::drift, pid::horde, pid::m1Depth, pid::m1Var, pid::m1Shape, pid::m1Accel, pid::m2Depth, pid::m2Var, pid::m2Shape, pid::m2Accel, pid::m3Depth, pid::m3Var, pid::m3Shape, pid::m3Accel, pid::sqSpeed, pid::sqBright, pid::sqLink, pid::shMix, pid::shLink, pid::chDepth, pid::chSmooth, pid::chLink, pid::ecFeedback, pid::ecBurn, pid::ecTone, pid::ecDuck, pid::ecDuckRel, pid::ecLink, pid::rvSize, pid::rvDecay, pid::rvPre, pid::rvTone, pid::rvLowCut, pid::rvDuck, pid::rvDuckRel, pid::rvLink, pid::wdAmt, pid::wdRate, pid::wdLink, pid::rsTune, pid::rsDecay, pid::rsBright, pid::rsMix, pid::rsLink, pid::clDrive, pid::clHard, pid::clLink, pid::klDepth, pid::klRel, pid::klLows, pid::klSens };
+    "CLIP: HEAT Link" };
+inline constexpr pid::Id kGenDestIds[] = { pid::fineA, pid::levelA, pid::fbA, pid::fineB, pid::ratioC, pid::amtC, pid::ratioD, pid::amtD, pid::fmDecay, pid::forgeSend, pid::forgeParam, pid::forgeFeedback, pid::forgeToA, pid::forgeLevel, pid::fResA, pid::fDriveA, pid::fEnvA, pid::fDecayA, pid::fKeyA, pid::fFmA, pid::fMixA, pid::fResB, pid::fDriveB, pid::fEnvB, pid::fDecayB, pid::fKeyB, pid::fFmB, pid::fMixB, pid::driveParam, pid::driveMix, pid::core, pid::pEnvAmt, pid::pEnvTime, pid::pEnvCurve, pid::att, pid::dec, pid::sus, pid::rel, pid::out, pid::detune, pid::width, pid::bite, pid::sub, pid::noise, pid::noiseDec, pid::drift, pid::horde, pid::m1Depth, pid::m1Var, pid::m1Shape, pid::m1Accel, pid::m2Depth, pid::m2Var, pid::m2Shape, pid::m2Accel, pid::m3Depth, pid::m3Var, pid::m3Shape, pid::m3Accel, pid::sqSpeed, pid::sqBright, pid::sqLink, pid::shMix, pid::shLink, pid::chDepth, pid::chSmooth, pid::chLink, pid::ecFeedback, pid::ecBurn, pid::ecTone, pid::ecDuck, pid::ecDuckRel, pid::ecLink, pid::rvSize, pid::rvDecay, pid::rvPre, pid::rvTone, pid::rvLowCut, pid::rvDuck, pid::rvDuckRel, pid::rvLink, pid::wdAmt, pid::wdRate, pid::wdLink, pid::rsTune, pid::rsDecay, pid::rsBright, pid::rsMix, pid::rsLink, pid::clDrive, pid::clHard, pid::clLink };
 constexpr int kNumGenDests = (int) (sizeof (kGenDestIds) / sizeof (kGenDestIds[0]));
 static_assert (crucible::kDestGen0 + kNumGenDests <= crucible::kNumDests, "aumentare kMaxGen nel motore");
 static_assert ((int) (sizeof (kDestNames) / sizeof (kDestNames[0])) == crucible::kDestGen0 + kNumGenDests, "nomi e destinazioni non tornano");
@@ -209,6 +205,7 @@ inline crucible::Params paramsFromValues (const float* v, const MotionData* md)
     p.unison = n (pid::unison); p.detune = d (pid::detune); p.width = d (pid::width); p.bite = d (pid::bite); p.sub = d (pid::sub); p.drift = d (pid::drift);
     p.bendRange = d (pid::bendRange); p.outGain = std::pow (10.0, d (pid::out) / 20.0); p.horde = d (pid::horde);
     p.pEnvAmt = d (pid::pEnvAmt); p.pEnvTime = d (pid::pEnvTime); p.pEnvCurve = d (pid::pEnvCurve); p.noise = d (pid::noise); p.noiseDec = d (pid::noiseDec); p.levelLock = d (pid::lvlLock) > 0.5;
+    p.mono = n (pid::mono); p.glide = d (pid::glide);
     p.pressDest = n (pid::pressDest); p.pressAmt = d (pid::pressAmt); p.slideDest = n (pid::slideDest); p.slideAmt = d (pid::slideAmt);
     for (int k = 0; k < crucible::kNumMatrix; ++k)
     {
@@ -285,7 +282,6 @@ inline crucible::FxParams fxFromValues (const float* v, const int* order)
     q.wdOn = on (pid::wdOn); q.wdAmt = d (pid::wdAmt); q.wdRate = d (pid::wdRate); q.wdLink = d (pid::wdLink);
     q.rsOn = on (pid::rsOn); q.rsTune = d (pid::rsTune); q.rsMat = (int) std::lround (d (pid::rsMat)); q.rsDecay = d (pid::rsDecay); q.rsBright = d (pid::rsBright); q.rsMix = d (pid::rsMix); q.rsLink = d (pid::rsLink);
     q.clOn = on (pid::clOn); q.clDrive = d (pid::clDrive); q.clHard = d (pid::clHard); q.clLink = d (pid::clLink);
-    q.klOn = on (pid::klOn); q.klDepth = d (pid::klDepth); q.klRel = d (pid::klRel); q.klLows = d (pid::klLows); q.klSrc = (int) std::lround (d (pid::klSrc)); q.klSens = d (pid::klSens);
     return q;
 }
 

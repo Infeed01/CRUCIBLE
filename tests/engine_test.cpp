@@ -165,6 +165,25 @@ int main()
         const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
         printf ("     CPU: 4 note x unison 3, due filtri: %.1f%% di un core (3 s di audio in %.2f s)\n", secs / 3.0 * 100, secs);
     }
+    // ---- MONO, LEGATO, GLIDE e note rubate
+    {
+        auto clean = [] { Params p; p.heat = 0; p.fmBA = p.fbA = p.forgeSend = p.forgeLevel = p.forgeToA = p.drive = p.drift = 0; p.levelA = 0.8; p.att = 0.005; p.sus = 1; p.rel = 0.05; return p; };
+        auto play = [] (Engine& e, double secs) { std::vector<float> L ((size_t) (secs * 48000)), R (L.size()); for (size_t i = 0; i < L.size(); i += 256) e.render (L.data() + i, R.data() + i, (int) std::min<size_t> (256, L.size() - i)); return L; };
+        auto hz = [] (const std::vector<float>& x, size_t a, size_t b) { int z = 0; size_t f = 0, l = 0; for (size_t i = a + 1; i < b; ++i) if (x[i - 1] < 0 && x[i] >= 0) { if (! z) f = i; l = i; ++z; } return z > 1 ? 48000.0 * (z - 1) / (double) (l - f) : 0.0; };
+        auto click = [] (const std::vector<float>& x, size_t a) { double m = 0; for (size_t i = std::max<size_t> (a, 3); i < x.size(); ++i) m = std::max (m, (double) std::abs (x[i] - 3 * x[i - 1] + 3 * x[i - 2] - x[i - 3]) / 4); return m; };
+        auto cat = [] (std::vector<float>& a, const std::vector<float>& b) { a.insert (a.end(), b.begin(), b.end()); };
+        { Engine e; auto p = clean(); p.mono = 1; e.setParams (p); e.prepare (48000.0); e.noteOn (57, 1); play (e, 0.2); e.noteOn (69, 1); auto x = play (e, 0.4); const int v = e.activeVoices(); const double f1 = hz (x, 9600, 19200);
+          e.noteOff (69); x = play (e, 0.3); const double f2 = hz (x, 4800, 14400); e.noteOff (57); play (e, 0.6);
+          printf ("     MONO: %d voce, %.1f Hz, lasciando il tasto torna a %.1f Hz, alla fine %d voci\n", v, f1, f2, e.activeVoices()); check (v == 1 && std::abs (f1 - 440) < 1 && std::abs (f2 - 220) < 1 && e.activeVoices() == 0, "MONO: una nota sola, torna al tasto ancora premuto, si spegne"); }
+        { Engine e; auto p = clean(); p.mono = 2; p.glide = 0.4; e.setParams (p); e.prepare (48000.0); e.noteOn (57, 1); auto x = play (e, 0.3); const double f0 = hz (x, 4800, 14400); e.noteOn (69, 1); auto y = play (e, 0.8); const double mid = hz (y, 8640, 10560), end = hz (y, 24000, 38400); const double c = click (y, 0);
+          printf ("     LEGATO: %.1f Hz, a meta di GLIDE %.1f Hz (atteso 311), fine %.1f Hz, scatto %.5f\n", f0, mid, end, c); check (std::abs (f0 - 220) < 1 && std::abs (mid - 311) < 8 && std::abs (end - 440) < 1 && c < 1e-3, "LEGATO + GLIDE: scivola nel tempo giusto, senza click"); }
+        { Engine e; auto p = clean(); p.glide = 0.4; e.setParams (p); e.prepare (48000.0); e.noteOn (57, 1); auto x = play (e, 0.3); const double f0 = hz (x, 4800, 14400); e.noteOff (57); play (e, 0.5); e.noteOn (69, 1); auto y = play (e, 0.8); const double mid = hz (y, 8640, 10560);
+          check (std::abs (f0 - 220) < 1 && std::abs (mid - 311) < 8, "POLY + GLIDE: la prima nota e ferma, la seconda parte da quella di prima"); }
+        { Engine e; auto p = clean(); p.mono = 2; e.setParams (p); e.prepare (48000.0); e.setSustain (true); e.noteOn (57, 1); e.noteOff (57); play (e, 0.3); const int v = e.activeVoices(); e.setSustain (false); play (e, 0.6); check (v == 1 && e.activeVoices() == 0, "LEGATO con il pedale: tiene, poi si spegne"); }
+        { Engine e; auto p = clean(); p.rel = 1.5; e.setParams (p); e.prepare (48000.0); for (int k = 0; k < 8; ++k) { e.noteOn (33 + 2 * k, 1); play (e, 0.05); } play (e, 0.3); std::vector<float> x = play (e, 0.05); const size_t a = x.size(); for (int k = 0; k < 4; ++k) e.noteOn (50 + k, 1); cat (x, play (e, 0.2));
+          const double c = click (x, a); printf ("     12 note: ne suonano %d, scatto %.5f\n", e.activeVoices(), c); check (e.activeVoices() == 8 && c < 2e-3, "piu di 8 note: le vecchie sfumano senza click"); }
+        { Engine e; auto p = clean(); e.setParams (p); e.prepare (48000.0); e.noteOn (45, 1); play (e, 0.3); p.fB.type = kLadder; p.fB.pos = kPost; p.driveType = kFold; e.setParams (p); const double c = click (play (e, 0.3), 0); printf ("     cambio di filtro e distorsione su una nota tenuta: scatto %.5f\n", c); check (c < 1e-3, "cambio di tipo mentre suona senza click"); }
+    }
     printf (fails == 0 ? "TUTTI I TEST PASSATI\n" : "TEST FALLITI: %d\n", fails);
     return fails == 0 ? 0 : 1;
 }
